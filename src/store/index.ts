@@ -7,7 +7,7 @@ import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 
 import {
-  finishWorkout,
+  finishWorkout as finishWorkoutService,
   getCurrentWorkoutWithExercises,
   getWorkoutsWithExercises,
   newWorkout,
@@ -86,29 +86,37 @@ export const useWorkouts = create<State & Actions>()(
         return;
       }
 
-      // Validate that each exercise has at least one completed set
-      const missingDataExercises = currentWorkout.exercises
-        .filter((exercise) => {
-          const hasCompletedSet = exercise.sets.some(
-            (set) => set.reps && set.reps > 0
-          );
-          return !hasCompletedSet;
-        })
-        .map((exercise) => `${exercise.name} - Missing reps/weight`);
+      // Validate that every set is complete
+      const validationErrors: string[] = [];
+      currentWorkout.exercises.forEach((exercise) => {
+        // if an exercise has no sets, it's also an issue
+        if (exercise.sets.length === 0) {
+          validationErrors.push(`${exercise.name} - No sets added`);
+        }
 
-      if (missingDataExercises.length > 0) {
+        exercise.sets.forEach((set, index) => {
+          if (!set.reps || set.reps <= 0 || !set.weight || set.weight <= 0) {
+            validationErrors.push(
+              `${exercise.name} - Set ${index + 1} is incomplete`
+            );
+          }
+        });
+      });
+
+      if (validationErrors.length > 0) {
         set((state) => {
-          state.validationError = missingDataExercises;
+          state.validationError = validationErrors;
           state.showValidationAlert = true;
         });
         return;
       }
 
-      const finishedWorkout = await finishWorkout(currentWorkout);
+      await finishWorkoutService(currentWorkout);
+      const workouts = await getWorkoutsWithExercises();
 
       set((state) => {
         state.currentWorkout = null;
-        state.workouts.unshift(finishedWorkout);
+        state.workouts = workouts;
       });
     },
 

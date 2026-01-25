@@ -25,72 +25,109 @@ export const getWorkoutTotalWeight = (workout: WorkoutWithExercises) => {
 };
 
 export const newWorkout = async () => {
-  const newWorkout: WorkoutWithExercises = {
-    id: Crypto.randomUUID(),
-    createdAt: new Date(),
-    finishedAt: null,
-    exercises: [],
-  };
+  try {
+    const newWorkout: WorkoutWithExercises = {
+      id: Crypto.randomUUID(),
+      createdAt: new Date(),
+      finishedAt: null,
+      exercises: [],
+    };
 
-  // save to database
-  await saveWorkout(newWorkout);
+    // save to database
+    await saveWorkout(newWorkout);
 
-  return newWorkout;
+    return newWorkout;
+  } catch (error) {
+    console.error('Error creating new workout:', error);
+    throw error;
+  }
 };
 
 export const finishWorkout = async (workout: WorkoutWithExercises) => {
-  const cleanedWorkout = await cleanWorkout(workout);
+  try {
+    const cleanedWorkout = await cleanWorkout(workout);
 
-  const finishedWorkout: WorkoutWithExercises = {
-    ...cleanedWorkout,
-    finishedAt: new Date(),
-  };
+    const finishedWorkout: WorkoutWithExercises = {
+      ...cleanedWorkout,
+      finishedAt: new Date(),
+    };
 
-  await saveWorkout(finishedWorkout);
+    await saveWorkout(finishedWorkout);
 
-  return finishedWorkout;
+    return finishedWorkout;
+  } catch (error) {
+    console.error('Error finishing workout:', error);
+    throw error;
+  }
 };
 
 export const cleanWorkout = async (workout: WorkoutWithExercises) => {
-  const cleanedExercises = await Promise.all(
-    workout.exercises.map((ex) => cleanExercise(ex))
-  );
+  try {
+    const cleanedExercises = await Promise.all(
+      workout.exercises.map((ex) => cleanExercise(ex))
+    );
 
-  return {
-    ...workout,
-    exercises: cleanedExercises,
-  };
+    return {
+      ...workout,
+      exercises: cleanedExercises,
+    };
+  } catch (error) {
+    console.error('Error cleaning workout:', error);
+    throw error;
+  }
 };
 
 const addExercisesToWorkout = async (
   workout: Workout
 ): Promise<WorkoutWithExercises> => {
-  const exercises = await getExercises(workout.id);
-  const exercisesWithSets = await Promise.all(exercises.map(addSetsToExercise));
+  try {
+    const exercises = await getExercises(workout.id);
+    const exercisesWithSets = await Promise.all(
+      exercises.map(addSetsToExercise)
+    );
 
-  return {
-    ...workout,
-    exercises: exercisesWithSets,
-  };
+    return {
+      ...workout,
+      exercises: exercisesWithSets,
+    };
+  } catch (error) {
+    console.error('Error adding exercises to workout:', error);
+    throw error;
+  }
 };
 
 export const getCurrentWorkoutWithExercises =
   async (): Promise<WorkoutWithExercises | null> => {
-    const workout = await getCurrentWorkout();
-    if (workout) {
-      return await addExercisesToWorkout(workout);
+    try {
+      const workout = await getCurrentWorkout();
+      if (workout) {
+        return await addExercisesToWorkout(workout);
+      }
+      return null;
+    } catch (error) {
+      console.error('Error getting current workout with exercises:', error);
+      throw error;
     }
-    return null;
   };
 
 export const getWorkoutsWithExercises = async (): Promise<
   WorkoutWithExercises[]
 > => {
-  const workouts = await getWorkouts();
+  try {
+    const workouts = await getWorkouts();
 
-  return await Promise.all(workouts.map(addExercisesToWorkout));
+    return await Promise.all(workouts.map(addExercisesToWorkout));
+  } catch (error) {
+    console.error('Error getting workouts with exercises:', error);
+    throw error;
+  }
 };
 
 export const deleteWorkout = async (workoutId: string) => {
-  await deleteWorkoutDb(workoutId);
+  try {
+    await deleteWorkoutDb(workoutId);
+  } catch (error) {
+    console.error('Error deleting workout:', error);
+    throw error;
+  }
 };

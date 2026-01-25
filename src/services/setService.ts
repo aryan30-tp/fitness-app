@@ -13,38 +13,48 @@ export const getSetTotalWeight = (set: ExerciseSet) => {
 };
 
 export const createSet = async (exerciseId: string) => {
-  const newSet: ExerciseSet = {
-    id: Crypto.randomUUID(),
-    exerciseId,
-  };
+  try {
+    const newSet: ExerciseSet = {
+      id: Crypto.randomUUID(),
+      exerciseId,
+    };
 
-  await saveSet(newSet);
+    await saveSet(newSet);
 
-  return newSet;
+    return newSet;
+  } catch (error) {
+    console.error('Error creating set:', error);
+    throw error;
+  }
 };
 
 export const updateSet = async (
   set: ExerciseSet,
   updatedFields: Pick<ExerciseSet, 'reps' | 'weight'>
 ) => {
-  console.log('Update');
-  const updatedSet = { ...set };
+  try {
+    console.log('Update');
+    const updatedSet = { ...set };
 
-  if (updatedFields.reps !== undefined) {
-    updatedSet.reps = updatedFields.reps;
+    if (updatedFields.reps !== undefined) {
+      updatedSet.reps = updatedFields.reps;
+    }
+
+    if (updatedFields.weight !== undefined) {
+      updatedSet.weight = updatedFields.weight;
+    }
+
+    if (updatedSet.weight !== undefined && updatedSet.reps !== undefined) {
+      updatedSet.oneRM = updatedSet.weight * (36.0 / (37.0 - updatedSet.reps));
+    }
+
+    await saveSet(updatedSet);
+
+    return updatedSet;
+  } catch (error) {
+    console.error('Error updating set:', error);
+    throw error;
   }
-
-  if (updatedFields.weight !== undefined) {
-    updatedSet.weight = updatedFields.weight;
-  }
-
-  if (updatedSet.weight !== undefined && updatedSet.reps !== undefined) {
-    updatedSet.oneRM = updatedSet.weight * (36.0 / (37.0 - updatedSet.reps));
-  }
-
-  await saveSet(updatedSet);
-
-  return updatedSet;
 };
 
 const isSetComplete = (set: ExerciseSet) => {
@@ -52,10 +62,15 @@ const isSetComplete = (set: ExerciseSet) => {
 };
 
 export const cleanSets = async (sets: ExerciseSet[]) => {
-  const completeSets = sets.filter(isSetComplete);
-  const incompleteSets = sets.filter((s) => !isSetComplete(s));
+  try {
+    const completeSets = sets.filter(isSetComplete);
+    const incompleteSets = sets.filter((s) => !isSetComplete(s));
 
-  await Promise.all(incompleteSets.map(({ id }) => deleteSet(id)));
+    await Promise.all(incompleteSets.map(({ id }) => deleteSet(id)));
 
-  return completeSets;
+    return completeSets;
+  } catch (error) {
+    console.error('Error cleaning sets:', error);
+    throw error;
+  }
 };

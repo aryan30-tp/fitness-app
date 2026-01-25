@@ -28,7 +28,10 @@ export default function CurrentWorkoutScreen() {
 
   const handleFinish = async () => {
     await finishWorkout();
-    router.back();
+    const workoutIsFinished = useWorkouts.getState().currentWorkout === null;
+    if (workoutIsFinished) {
+      router.back();
+    }
   };
 
   return (
@@ -67,6 +70,7 @@ export default function CurrentWorkoutScreen() {
         title="Incomplete Workout"
         errors={validationError || []}
         onDismiss={dismissValidationError}
-      />    </>
+      />
+    </>
   );
 }

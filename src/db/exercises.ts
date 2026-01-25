@@ -11,8 +11,9 @@ export const saveExercise = async (exercise: Exercise) => {
       exercise.workoutId,
       exercise.name
     );
-  } catch (e) {
-    console.log(e);
+  } catch (error) {
+    console.error('Error saving exercise:', error);
+    throw error;
   }
 };
 
@@ -32,12 +33,11 @@ export const getExercises = async (workout_id: string): Promise<Exercise[]> => {
       `SELECT * FROM exercises WHERE workout_id = ?`,
       workout_id
     );
-    console.log(exercises);
 
     return exercises.map(parseExercise);
-  } catch (e) {
-    console.log(e);
-    return [];
+  } catch (error) {
+    console.error('Error getting exercises:', error);
+    throw error;
   }
 };
 
@@ -46,7 +46,8 @@ export const deleteExercise = async (id: string) => {
     const db = await getDB();
 
     await db.runAsync('DELETE FROM exercises WHERE id=?', id);
-  } catch (e) {
-    console.log(e);
+  } catch (error) {
+    console.error('Error deleting exercise:', error);
+    throw error;
   }
 };

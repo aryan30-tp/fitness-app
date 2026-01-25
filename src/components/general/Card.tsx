@@ -15,7 +15,7 @@ export default function Card({ title, children, href, style }: CardProps) {
   const cardContent = (
     <View style={[styles.card, { borderLeftColor: tint }, style]}>
       <Text style={styles.title}>{title}</Text>
-      {children}
+      <>{children}</>
     </View>
   );
 

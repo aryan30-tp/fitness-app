@@ -14,8 +14,9 @@ export const saveSet = async (exerciseSet: ExerciseSet) => {
       exerciseSet.weight ?? null,
       exerciseSet.oneRM ?? null
     );
-  } catch (e) {
-    console.log(e);
+  } catch (error) {
+    console.error('Error saving set:', error);
+    throw error;
   }
 };
 
@@ -39,9 +40,9 @@ export const getSets = async (exerciseId: string): Promise<ExerciseSet[]> => {
     );
 
     return sets.map(parseSet);
-  } catch (e) {
-    console.log(e);
-    return [];
+  } catch (error) {
+    console.error('Error getting sets:', error);
+    throw error;
   }
 };
 
@@ -49,7 +50,8 @@ export const deleteSet = async (id: string) => {
   try {
     const db = await getDB();
     await db.runAsync('DELETE FROM sets WHERE id=?', id);
-  } catch (e) {
-    console.log(e);
+  } catch (error) {
+    console.error('Error deleting set:', error);
+    throw error;
   }
 };

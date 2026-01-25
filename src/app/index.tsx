@@ -1,18 +1,37 @@
-import { Link, router } from 'expo-router';
-import { View, Text } from '@/components/general/Themed';
+import { Link, router, useFocusEffect } from 'expo-router';
+import { View } from '@/components/general/Themed';
 import CustomButton from '@/components/general/CustomButton';
 import WorkoutListItem from '@/components/workouts/WorkoutListItem';
-import { FlatList } from 'react-native';
+import { FlatList, Alert } from 'react-native';
 import { useWorkouts } from '@/store';
+import { useCallback } from 'react';
 
 export default function HomeScreen() {
   const currentWorkout = useWorkouts((state) => state.currentWorkout);
   const startWorkout = useWorkouts((state) => state.startWorkout);
   const workouts = useWorkouts((state) => state.workouts);
+  const loadWorkouts = useWorkouts((state) => state.loadWorkouts);
+
+  useFocusEffect(
+    useCallback(() => {
+      const load = async () => {
+        try {
+          await loadWorkouts();
+        } catch (e) {
+          Alert.alert('Error', 'Could not load workouts.');
+        }
+      };
+      load();
+    }, [loadWorkouts])
+  );
 
   const onStartWorkout = async () => {
-    await startWorkout();
-    router.push('/workout/current');
+    try {
+      await startWorkout();
+      router.push('/workout/current');
+    } catch (e) {
+      Alert.alert('Error', 'Could not start a new workout.');
+    }
   };
 
   return (

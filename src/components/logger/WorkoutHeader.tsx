@@ -1,6 +1,6 @@
 import { View, Text } from '@/components/general/Themed';
 import { useEffect, useState } from 'react';
-import { calculateDurationHourMinutes } from '@/utils/time';
+import { calculateDuration } from '@/utils/time';
 import FontAwesome5 from '@expo/vector-icons/FontAwesome5';
 import { useWorkouts } from '@/store';
 
@@ -11,7 +11,7 @@ export default function WorkoutHeader() {
 
   useEffect(() => {
     const interval = setInterval(() => {
-      const duration = calculateDurationHourMinutes(
+      const duration = calculateDuration(
         new Date(workout?.createdAt || ''),
         new Date()
       );

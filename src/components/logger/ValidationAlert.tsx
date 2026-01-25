@@ -1,4 +1,4 @@
-import { Modal, StyleSheet, Pressable, View as RNView } from 'react-native';
+import { Modal, StyleSheet } from 'react-native';
 import { View, Text } from '@/components/general/Themed';
 import Card from '@/components/general/Card';
 import CustomButton from '@/components/general/CustomButton';
@@ -24,7 +24,7 @@ export default function ValidationAlert({
       animationType="fade"
       onRequestClose={onDismiss}
     >
-      <RNView style={styles.overlay}>
+      <View style={styles.overlay}>
         <Card title={title} style={styles.alertCard}>
           <View style={styles.iconContainer}>
             <FontAwesome5 name="exclamation-circle" size={48} color="crimson" />
@@ -47,7 +47,7 @@ export default function ValidationAlert({
             style={{ marginTop: 20 }}
           />
         </Card>
-      </RNView>
+      </View>
     </Modal>
   );
 }

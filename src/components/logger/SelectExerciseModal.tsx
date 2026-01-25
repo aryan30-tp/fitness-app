@@ -1,6 +1,6 @@
 import CustomButton from '@/components/general/CustomButton';
-import { FlatList, Modal, Pressable, StyleSheet, View as RNView } from 'react-native';
-import { Text, TextInput } from '@/components/general/Themed';
+import { FlatList, Modal, Pressable, StyleSheet } from 'react-native';
+import { Text, TextInput, View } from '@/components/general/Themed';
 import AntDesign from '@expo/vector-icons/AntDesign';
 import { useState } from 'react';
 import exercises from '@/data/exercises';
@@ -33,8 +33,8 @@ export default function SelectExerciseModal({
         animationType="fade"
         onRequestClose={() => setIsOpen(false)}
       >
-        <RNView style={styles.overlay}>
-          <RNView style={[styles.card, styles.modalContent]}>
+        <View style={styles.overlay}>
+          <View style={[styles.card, styles.modalContent]}>
             <Text style={styles.cardTitle}>Select exercise</Text>
             <AntDesign
               name="close"
@@ -67,8 +67,8 @@ export default function SelectExerciseModal({
                 </Pressable>
               )}
             />
-          </RNView>
-        </RNView>
+          </View>
+        </View>
       </Modal>
     </>
   );
@@ -83,14 +83,12 @@ const styles = StyleSheet.create({
   },
   card: {
     padding: 16,
-    backgroundColor: '#fff',
     borderRadius: 8,
   },
   cardTitle: {
     fontSize: 18,
     fontWeight: 'bold',
     marginBottom: 8,
-    color: '#000',
   },
   modalContent: {
     width: '90%',

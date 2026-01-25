@@ -1,21 +1,21 @@
-import { Workout } from '@/types/models';
-import { getDB } from '.';
-import { DbExercise, DbWorkout } from '@/types/db';
+import { Workout } from '../types/models';
+import { getDB } from './index';
+import { DbWorkout } from '../types/db';
 
 export const saveWorkout = async (workout: Workout) => {
-  // save it in database
   try {
+    // save it in database
     const db = await getDB();
 
-    const res = await db.runAsync(
+    await db.runAsync(
       'INSERT OR REPLACE INTO workouts(id, created_at, finished_at) VALUES(?, ?, ?)',
       workout.id,
       workout.createdAt.toISOString(),
       workout.finishedAt?.toISOString() || null
     );
-    console.log(res);
-  } catch (e) {
-    console.log(e);
+  } catch (error) {
+    console.error('Error saving workout:', error);
+    throw error;
   }
 };
 
@@ -41,9 +41,9 @@ export const getCurrentWorkout = async (): Promise<Workout | null> => {
       return null;
     }
     return parseWorkout(workout);
-  } catch (e) {
-    console.log(e);
-    return null;
+  } catch (error) {
+    console.error('Error getting current workout:', error);
+    throw error;
   }
 };
 
@@ -58,9 +58,9 @@ export const getWorkouts = async (): Promise<Workout[]> => {
       `);
 
     return workout.map(parseWorkout);
-  } catch (e) {
-    console.log(e);
-    return [];
+  } catch (error) {
+    console.error('Error getting workouts:', error);
+    throw error;
   }
 };
 export const deleteWorkout = async (workoutId: string) => {
@@ -86,7 +86,8 @@ export const deleteWorkout = async (workoutId: string) => {
       'DELETE FROM workouts WHERE id = ?',
       workoutId
     );
-  } catch (e) {
-    console.log(e);
+  } catch (error) {
+    console.error('Error deleting workout:', error);
+    throw error;
   }
 };
