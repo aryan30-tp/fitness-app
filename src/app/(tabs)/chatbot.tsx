@@ -233,18 +233,25 @@ export default function ChatbotScreen() {
 
 
   const renderTextWithBold = (text: string, theme: any) => {
-    const parts = text.split(/(\*\*.*?\*\*)/g); // Split by bold segments
-    return parts.map((part, index) => {
-      if (part.startsWith('**') && part.endsWith('**')) {
-        return (
-          <Text key={index} style={{ fontWeight: 'bold', color: theme.text, letterSpacing: 0.5 }}>
-            {part.slice(2, -2)}
-          </Text>
-        );
-      }
+    const lines = text.split('\n');
+    return lines.map((line, lineIndex) => {
+      const parts = line.split(/(\*\*.*?\*\*)/g);
       return (
-        <Text key={index} style={{ color: theme.text, letterSpacing: 0.5 }}>
-          {part}
+        <Text key={`line-${lineIndex}`}>
+          {parts.map((part, partIndex) => {
+            if (part.startsWith('**') && part.endsWith('**')) {
+              return (
+                <Text key={`line-${lineIndex}-part-${partIndex}`} style={{ fontWeight: 'bold', color: theme.text, letterSpacing: 0.5 }}>
+                  {part.slice(2, -2)}
+                </Text>
+              );
+            }
+            return (
+              <Text key={`line-${lineIndex}-part-${partIndex}`} style={{ color: theme.text, letterSpacing: 0.5 }}>
+                {part}
+              </Text>
+            );
+          })}
         </Text>
       );
     });
@@ -258,14 +265,15 @@ export default function ChatbotScreen() {
         <Text style={[styles.tableHeaderText, { color: Colors.light.text, borderRightWidth: 1, borderColor: theme.tabIconDefault }]}>Reps</Text>
         <Text style={[styles.tableHeaderText, { color: Colors.light.text }]}>Weight</Text>
       </View>
-          {workoutPlan.map((exercise: { name: string; sets: number; reps: string; weight?: string }, index) => ( // Added explicit typing
-            <View key={index} style={[styles.tableRow, { borderBottomColor: theme.tabIconDefault }]}>
-              <Text style={[styles.tableCell, { color: theme.text, borderRightWidth: 1, borderColor: theme.tabIconDefault }]}>{exercise.name}</Text>
-              <Text style={[styles.tableCell, { color: theme.text, borderRightWidth: 1, borderColor: theme.tabIconDefault }]}>{exercise.sets}</Text>
-              <Text style={[styles.tableCell, { color: theme.text, borderRightWidth: 1, borderColor: theme.tabIconDefault }]}>{exercise.reps}</Text>
-              <Text style={[styles.tableCell, { color: theme.text }]}>{exercise.weight}</Text>
-            </View>
-          ))}    </View>
+      {workoutPlan.map((exercise: { name: string; sets: number; reps: string; weight?: string }, index) => (
+        <View key={index} style={[styles.tableRow, { borderBottomColor: theme.tabIconDefault }]}>
+          <Text style={[styles.tableCell, { color: theme.text, borderRightWidth: 1, borderColor: theme.tabIconDefault }]}>{exercise.name}</Text>
+          <Text style={[styles.tableCell, { color: theme.text, borderRightWidth: 1, borderColor: theme.tabIconDefault }]}>{exercise.sets}</Text>
+          <Text style={[styles.tableCell, { color: theme.text, borderRightWidth: 1, borderColor: theme.tabIconDefault }]}>{exercise.reps}</Text>
+          <Text style={[styles.tableCell, { color: theme.text }]}>{exercise.weight}</Text>
+        </View>
+      ))}
+    </View>
   );
 
   const renderMessage = ({ item }: { item: Message }) => (
@@ -301,7 +309,9 @@ export default function ChatbotScreen() {
           </View>
         ) : (
           // Fallback for generic bot responses
-          renderTextWithBold(item.text, theme)
+          <Text style={{ color: theme.text, letterSpacing: 0.5 }}>
+            {renderTextWithBold(item.text, theme)}
+          </Text>
         )
       )}
     </View>

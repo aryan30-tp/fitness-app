@@ -1,6 +1,8 @@
 import { View, Text } from '@/components/general/Themed';
 import WorkoutExerciseItem from '@/components/logger/WorkoutExerciseItem';
 import { FlatList, KeyboardAvoidingView, Platform } from 'react-native';
+import { useColorScheme } from 'react-native';
+import Colors from '@/constants/Colors';
 
 import { useHeaderHeight } from '@react-navigation/elements';
 import { Redirect, Stack, router } from 'expo-router';
@@ -11,6 +13,8 @@ import ValidationAlert from '@/components/logger/ValidationAlert';
 import { useWorkouts } from '@/store';
 
 export default function CurrentWorkoutScreen() {
+  const colorScheme = useColorScheme();
+  const theme = Colors[colorScheme ?? 'light'];
   const currentWorkout = useWorkouts((state) => state.currentWorkout);
   const finishWorkout = useWorkouts((state) => state.finishWorkout);
   const addExercise = useWorkouts((state) => state.addExercise);
@@ -49,7 +53,7 @@ export default function CurrentWorkoutScreen() {
       />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={{ flex: 1 }}
+        style={{ flex: 1, backgroundColor: theme.background }}
         keyboardVerticalOffset={headerHeight}
       >
         <FlatList
