@@ -1,13 +1,13 @@
 import React from 'react';
 import { Pressable, Text, StyleSheet } from 'react-native';
 import { useChat } from '@/store';
-import { useColorScheme } from 'react-native';
+import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
 import Colors from '@/constants/Colors';
 
 export function NewChatButton() {
   const { startNewChat } = useChat();
-  const colorScheme = useColorScheme();
-  const theme = Colors[colorScheme ?? 'light'];
+  const colorScheme = usePreferredColorScheme();
+  const theme = Colors[colorScheme];
 
   return (
     <Pressable

@@ -32,6 +32,7 @@ export type UserProfile = {
   height: number;
   weight: number;
   goal: 'cutting' | 'bulking';
+  lastWeightHeightUpdate?: number; // Timestamp of last weight/height update
 };
 
 export type WorkoutSuggestion = {

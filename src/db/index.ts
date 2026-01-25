@@ -55,6 +55,16 @@ const createChatMessagesTableQuery = `
     FOREIGN KEY (chat_session_id) REFERENCES chat_sessions (id) ON DELETE CASCADE
   );`;
 
+const createWeightHistoryTableQuery = `
+  CREATE TABLE IF NOT EXISTS weight_history (
+    id TEXT PRIMARY KEY,
+    weight REAL,
+    height REAL,
+    bmi REAL,
+    timestamp INTEGER,
+    created_at TEXT
+  );`;
+
 export const getDB = async (): Promise<SQLite.SQLiteDatabase> => {
   if (db) {
     return db;
@@ -77,6 +87,7 @@ export const getDB = async (): Promise<SQLite.SQLiteDatabase> => {
         await newDb.execAsync(createUserProfileTableQuery);
         await newDb.execAsync(createChatSessionsTableQuery);
         await newDb.execAsync(createChatMessagesTableQuery);
+        await newDb.execAsync(createWeightHistoryTableQuery);
 
         // --- Database Migrations ---
         // Check if 'bot_response_content' column exists in 'chat_messages'
@@ -88,6 +99,18 @@ export const getDB = async (): Promise<SQLite.SQLiteDatabase> => {
         if (!columnExists) {
           await newDb.execAsync(
             "ALTER TABLE chat_messages ADD COLUMN bot_response_content TEXT;"
+          );
+        }
+
+        // Check if 'last_weight_height_update' column exists in 'user_profile'
+        const profileColumns = await newDb.getAllAsync<{ name: string }>(
+          "PRAGMA table_info(user_profile);"
+        );
+        const lastUpdateExists = profileColumns.some(col => col.name === 'last_weight_height_update');
+
+        if (!lastUpdateExists) {
+          await newDb.execAsync(
+            "ALTER TABLE user_profile ADD COLUMN last_weight_height_update INTEGER;"
           );
         }
       });

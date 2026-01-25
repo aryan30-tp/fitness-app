@@ -7,6 +7,8 @@ import {
   Pressable,
 } from 'react-native';
 import { Text, useThemeColor } from '@/components/general/Themed';
+import { LinearGradient } from 'expo-linear-gradient';
+import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
 
 type CustomButton = {
   rightIcon?: ReactNode;
@@ -22,6 +24,14 @@ const CustomButton = forwardRef<View, CustomButton>(
     ref
   ) => {
     const tint = color || useThemeColor({}, 'tint');
+    const colorScheme = usePreferredColorScheme();
+
+    const getGradientColors = () => {
+      if (colorScheme === 'dark') {
+        return [tint, '#FF8C42']; // Orange gradient for dark theme
+      }
+      return [tint, '#1B8A16']; // Forest green gradient for light theme
+    };
 
     return (
       <Pressable
@@ -30,11 +40,18 @@ const CustomButton = forwardRef<View, CustomButton>(
         style={[
           styles.button,
           type === 'outline' && { borderColor: tint, borderWidth: 2 },
-          type === 'primary' && { backgroundColor: tint },
           type === 'link' && { backgroundColor: 'transparent' },
           style,
         ]}
       >
+        {type === 'primary' ? (
+          <LinearGradient
+            colors={getGradientColors()}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFillObject}
+          />
+        ) : null}
         <Text
           style={[
             styles.buttonText,
@@ -57,9 +74,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 20,
     width: '100%',
+    overflow: 'hidden',
+    borderRadius: 8,
   },
   buttonText: {
-    color: 'black',
+    color: 'white',
     fontWeight: '600',
     fontSize: 16,
     letterSpacing: 0.5,

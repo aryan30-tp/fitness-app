@@ -1,8 +1,9 @@
 import React, { useState, useRef, useLayoutEffect, useEffect } from 'react'; // Add useLayoutEffect
-import { View, Text, TextInput, FlatList, ActivityIndicator, StyleSheet, KeyboardAvoidingView, Platform, Alert } from 'react-native';
+import { View, Text, TextInput, FlatList, ActivityIndicator, StyleSheet, KeyboardAvoidingView, Platform, Alert, ScrollView, TouchableOpacity } from 'react-native';
+import Animated, { FadeIn, SlideInRight, SlideInLeft, SlideInDown, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import CustomButton from '@/components/general/CustomButton';
 import Colors from '@/constants/Colors';
-import { useColorScheme } from 'react-native';
+import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context'; // New import
 import { useProfile, useWorkouts, useChat } from '@/store'; // Add useChat
 import { generateWorkoutSuggestion } from '@/services/geminiService';
@@ -12,10 +13,11 @@ import { WorkoutSuggestion, Message, BotResponseContent } from '@/types/models';
 import { ChatHistoryModal } from '@/components/chatbot/ChatHistoryModal';
 import { NewChatButton } from '@/components/chatbot/NewChatButton'; // New Import
 import { ChatHistoryButton } from '@/components/chatbot/ChatHistoryButton'; // New Import
+import { Ionicons } from '@expo/vector-icons';
 
 export default function ChatbotScreen() {
-  const colorScheme = useColorScheme();
-  const theme = Colors[colorScheme ?? 'light'];
+  const colorScheme = usePreferredColorScheme();
+  const theme = Colors[colorScheme];
 
   const { userProfile } = useProfile();
   const startWorkoutWithExercises = useWorkouts((state) => state.startWorkoutWithExercises);
@@ -277,11 +279,13 @@ export default function ChatbotScreen() {
   );
 
   const renderMessage = ({ item }: { item: Message }) => (
-    <View style={[
-      styles.messageBubble,
-      item.type === 'user' ? styles.userBubble : styles.botBubble,
-      { backgroundColor: item.type === 'user' ? theme.tint : theme.textInputBackground },
-    ]}>
+    <Animated.View 
+      entering={item.type === 'user' ? new SlideInRight().duration(300) : new SlideInLeft().duration(300)}
+      style={[
+        styles.messageBubble,
+        item.type === 'user' ? styles.userBubble : styles.botBubble,
+        { backgroundColor: item.type === 'user' ? theme.tint : theme.textInputBackground },
+      ]}>
       {item.type === 'user' ? (
         <Text style={{ color: Colors.light.text, letterSpacing: 0.5 }}>
           {item.text}
@@ -314,10 +318,90 @@ export default function ChatbotScreen() {
           </Text>
         )
       )}
-    </View>
+    </Animated.View>
   );
 
   const insets = useSafeAreaInsets(); // Get safe area insets
+
+  const EmptyState = React.memo(({ theme, colorScheme, onSelectSuggestion }: { 
+    theme: typeof Colors.light; 
+    colorScheme: 'light' | 'dark';
+    onSelectSuggestion: (label: string) => void;
+  }) => {
+    const bounceAnim = useSharedValue(0);
+
+    useEffect(() => {
+      bounceAnim.value = withSpring(1, { damping: 10, mass: 1, overshootClamping: false });
+    }, []);
+
+    const bounceAnimStyle = useAnimatedStyle(() => ({
+      transform: [{ scale: 0.8 + bounceAnim.value * 0.2 }],
+    }));
+
+    return (
+    <ScrollView style={styles.emptyStateContainer} showsVerticalScrollIndicator={false}>
+        <Animated.View style={styles.emptyStateContent} entering={FadeIn.duration(600)}>
+          <Animated.View style={[styles.emptyIconCircle, bounceAnimStyle, { backgroundColor: colorScheme === 'dark' ? 'rgba(255, 107, 53, 0.1)' : 'rgba(10, 79, 6, 0.1)' }]}>
+          <Ionicons name="fitness" size={64} color={theme.tint} />
+        </Animated.View>
+
+        <Animated.Text entering={FadeIn.duration(800)} style={[styles.emptyTitle, { color: theme.text }]}>Welcome to Your Trainer</Animated.Text>
+        <Animated.Text entering={FadeIn.duration(900)} style={[styles.emptySubtitle, { color: theme.text }]}>
+          Your personal fitness assistant for workouts, nutrition, recovery, and everything fitness-related
+        </Animated.Text>
+
+        <Animated.View entering={FadeIn.duration(1000)} style={styles.suggestionsContainer}>
+          <Text style={[styles.suggestionsTitle, { color: theme.text }]}>Try asking me about:</Text>
+          
+          <View style={styles.suggestionList}>
+            {[
+              { icon: 'barbell' as const, label: 'Workout plans' },
+              { icon: 'nutrition' as const, label: 'Diet & nutrition' },
+              { icon: 'medical' as const, label: 'Muscle recovery' },
+              { icon: 'flame' as const, label: 'Fat loss tips' },
+              { icon: 'body' as const, label: 'Muscle soreness' },
+              { icon: 'fitness' as const, label: 'Fitness advice' },
+            ].map((suggestion, index) => (
+              <Animated.View
+                key={index}
+                entering={SlideInDown.delay(100 * (index + 1)).duration(600)}
+                style={{ width: '48%' }}
+              >
+                <TouchableOpacity
+                  style={[styles.suggestionItem, { backgroundColor: colorScheme === 'dark' ? 'rgba(255, 107, 53, 0.15)' : 'rgba(10, 79, 6, 0.15)' }]}
+                  onPress={() => onSelectSuggestion(suggestion.label)}
+                >
+                  <Ionicons name={suggestion.icon} size={18} color={theme.tint} />
+                  <Text style={[styles.suggestionText, { color: theme.text }]}>{suggestion.label}</Text>
+                </TouchableOpacity>
+              </Animated.View>
+            ))}
+          </View>
+        </Animated.View>
+
+        <Animated.View entering={FadeIn.duration(1100)} style={styles.tipsContainer}>
+          <Text style={[styles.tipsTitle, { color: theme.text }]}>Tips:</Text>
+          <View style={styles.tipList}>
+            {[
+              'Ask about workouts, diet, recovery, or any fitness topic',
+              'Be specific about your goals and current fitness level',
+              'Start workouts with the "Go" button or save tips for later',
+            ].map((tip, index) => (
+              <Animated.View
+                key={index}
+                entering={SlideInDown.delay(1200 + 100 * index).duration(600)}
+                style={styles.tipItem}
+              >
+                <Ionicons name="checkmark-circle" size={20} color={theme.tint} />
+                <Text style={[styles.tipText, { color: theme.text }]}>{tip}</Text>
+              </Animated.View>
+            ))}
+          </View>
+        </Animated.View>
+      </Animated.View>
+    </ScrollView>
+    );
+  });
 
   return (
     <KeyboardAvoidingView
@@ -326,26 +410,31 @@ export default function ChatbotScreen() {
       keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : undefined} // Let KeyboardAvoidingView calculate for Android
     >
       <View style={{ flex: 1 }}>
-        <FlatList        ref={flatListRef}
-          data={messages}
-          renderItem={renderMessage}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.messageList}
-          onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
-        />
+        {messages.length === 0 ? (
+          <EmptyState theme={theme} colorScheme={colorScheme ?? 'light'} onSelectSuggestion={setInputMessage} />
+        ) : (
+          <FlatList
+            ref={flatListRef}
+            data={messages}
+            renderItem={renderMessage}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={styles.messageList}
+            onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
+          />
+        )}
 
         {isLoading && (
           <ActivityIndicator size="large" color={theme.tint} style={styles.loadingIndicator} />
         )}
 
         {showActionButtons && (
-          <View style={styles.actionButtonsContainer}>
+          <View style={[styles.actionButtonsContainer, { borderColor: theme.tabIconDefault }]}>
             <CustomButton title="Go" onPress={handleGo} style={styles.actionButton} />
             <CustomButton title="No" onPress={handleNo} style={styles.actionButton} />
           </View>
         )}
 
-        <View style={styles.inputContainer}>
+        <View style={[styles.inputContainer, { borderColor: theme.tabIconDefault }]}>
           <TextInput
             style={[styles.textInput, { borderColor: theme.tabIconDefault, color: theme.text, backgroundColor: theme.textInputBackground }]}
             placeholder="Ask your trainer for a workout (e.g., 'triceps')"
@@ -370,6 +459,84 @@ export default function ChatbotScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  emptyStateContainer: {
+    flex: 1,
+    paddingHorizontal: 20,
+  },
+  emptyStateContent: {
+    alignItems: 'center',
+    paddingVertical: 40,
+  },
+  emptyIconCircle: {
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 24,
+  },
+  emptyTitle: {
+    fontSize: 28,
+    fontWeight: 'bold',
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  emptySubtitle: {
+    fontSize: 16,
+    textAlign: 'center',
+    opacity: 0.7,
+    marginBottom: 32,
+    lineHeight: 24,
+  },
+  suggestionsContainer: {
+    width: '100%',
+    marginBottom: 32,
+  },
+  suggestionsTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    marginBottom: 12,
+  },
+  suggestionList: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  suggestionItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 16,
+  },
+  suggestionText: {
+    fontSize: 14,
+    fontWeight: '500',
+    flex: 1,
+  },
+  tipsContainer: {
+    width: '100%',
+    marginBottom: 20,
+  },
+  tipsTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    marginBottom: 12,
+  },
+  tipList: {
+    gap: 12,
+  },
+  tipItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  tipText: {
+    fontSize: 14,
+    flex: 1,
+    lineHeight: 20,
   },
   messageList: {
     paddingHorizontal: 10,
@@ -397,7 +564,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-around',
     padding: 10,
     borderTopWidth: 1,
-    borderColor: '#ccc', // Placeholder color
   },
   actionButton: {
     flex: 1,
@@ -408,7 +574,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 10,
     borderTopWidth: 1,
-    borderColor: '#ccc', // Placeholder color
   },
   textInput: {
     flex: 1, // Allows TextInput to grow

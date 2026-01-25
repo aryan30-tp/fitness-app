@@ -30,10 +30,12 @@ import {
 import { createExercise } from '@/services/exerciseService';
 import { createSet, updateSet } from '@/services/setService';
 import { deleteSet } from '@/db/sets';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Add new imports at the top
 import { getUserProfile, saveUserProfile as saveUserProfileDB, deleteUserProfile as deleteUserProfileDB } from '@/db/profile';
 import { UserProfile, WorkoutSuggestion } from '@/types/models';
+import { saveWeightHistoryEntry } from '@/db/weightHistory';
 
 
 type State = {
@@ -99,14 +101,20 @@ export const useWorkouts = create<State & Actions>()(
         const newExercise = await createExercise(suggestedExercise.name, workout.id);
         let sets: ExerciseSet[] = [];
         for (let i = 0; i < suggestedExercise.sets; i++) {
-          // Pass initialWeight and initialReps (from suggestedExercise, reps remains empty per request)
+          // Parse reps from suggestion (handles "8-12" -> 8, "to failure" -> undefined)
+          let initialReps: number | undefined;
+          const repsMatch = suggestedExercise.reps.match(/\d+/);
+          if (repsMatch) {
+            initialReps = parseInt(repsMatch[0], 10);
+          }
+
           const newSet = await createSet(
             newExercise.id,
             // Convert weight to number only if it's a valid number string, otherwise undefined
             (suggestedExercise.weight && !isNaN(parseFloat(suggestedExercise.weight)))
               ? parseFloat(suggestedExercise.weight)
               : undefined,
-            undefined // Leave reps empty for user to fill
+            initialReps // Use parsed reps from suggestion
           );
           sets.push(newSet);
         }
@@ -277,10 +285,13 @@ type ProfileState = {
 
 type ProfileActions = {
   loadUserProfile: () => Promise<void>;
+  loadThemePreference: () => Promise<void>;
   saveUserProfile: (profile: UserProfile) => Promise<void>;
   deleteUserProfile: () => Promise<void>;
   setThemePreference: (preference: 'light' | 'dark' | 'system') => void;
 };
+
+const THEME_PREFERENCE_KEY = 'themePreference';
 
 export const useProfile = create<ProfileState & ProfileActions>()(
   immer((set) => ({
@@ -294,7 +305,28 @@ export const useProfile = create<ProfileState & ProfileActions>()(
       });
     },
 
+    loadThemePreference: async () => {
+      try {
+        const saved = await AsyncStorage.getItem(THEME_PREFERENCE_KEY);
+        if (saved === 'light' || saved === 'dark' || saved === 'system') {
+          set((state) => {
+            state.themePreference = saved;
+          });
+        }
+      } catch (error) {
+        console.warn('Failed to load theme preference', error);
+      }
+    },
+
     saveUserProfile: async (profile) => {
+      const existingProfile = await getUserProfile();
+      
+      // Save history entry if weight or height changed
+      if (existingProfile && 
+          (existingProfile.weight !== profile.weight || existingProfile.height !== profile.height)) {
+        await saveWeightHistoryEntry(profile.weight, profile.height);
+      }
+      
       await saveUserProfileDB(profile);
       set((state) => {
         state.userProfile = profile;
@@ -312,6 +344,9 @@ export const useProfile = create<ProfileState & ProfileActions>()(
       set((state) => {
         state.themePreference = preference;
       });
+      AsyncStorage.setItem(THEME_PREFERENCE_KEY, preference).catch((error) =>
+        console.warn('Failed to save theme preference', error)
+      );
     },
   }))
 );

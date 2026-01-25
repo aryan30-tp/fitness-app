@@ -1,16 +1,20 @@
 import { useState, useEffect } from 'react';
-import { View, Text, TextInput, Alert, StyleSheet, Switch } from 'react-native';
+import { View, Text, TextInput, StyleSheet, Switch, ScrollView, TouchableOpacity } from 'react-native';
 import CustomButton from '@/components/general/CustomButton';
+import { CustomAlert } from '@/components/general/CustomAlert';
 import { Picker } from '@react-native-picker/picker';
 import Colors from '@/constants/Colors';
-import { useColorScheme } from 'react-native';
+import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
 import { useProfile, useWorkouts } from '@/store';
 import { deleteWorkout as deleteWorkoutService } from '@/services/workoutService';
 import { getDB } from '@/db';
+import { Ionicons } from '@expo/vector-icons';
+import { BMIProgressChart } from '@/components/general/BMIProgressChart';
+import Animated, { FadeIn, SlideInDown, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 export default function SettingsScreen() {
-  const colorScheme = useColorScheme();
-  const theme = Colors[colorScheme ?? 'light'];
+  const colorScheme = usePreferredColorScheme();
+  const theme = Colors[colorScheme];
 
   const userProfile = useProfile((state) => state.userProfile);
   const saveUserProfile = useProfile((state) => state.saveUserProfile);
@@ -26,6 +30,12 @@ export default function SettingsScreen() {
   const [weight, setWeight] = useState(userProfile?.weight?.toString() || '');
   const [goal, setGoal] = useState<'cutting' | 'bulking'>(userProfile?.goal || 'cutting');
   const [selectedTheme, setSelectedTheme] = useState(themePreference);
+  const [showBMIChart, setShowBMIChart] = useState(false);
+  const [alertVisible, setAlertVisible] = useState(false);
+  const [alertTitle, setAlertTitle] = useState('');
+  const [alertMessage, setAlertMessage] = useState('');
+  const [alertType, setAlertType] = useState<'info' | 'success' | 'error' | 'confirm'>('info');
+  const [confirmAction, setConfirmAction] = useState<() => void>(() => () => {});
 
 
   useEffect(() => {
@@ -42,7 +52,10 @@ export default function SettingsScreen() {
 
   const handleSaveProfile = async () => {
     if (!height || !weight || !goal) {
-      Alert.alert('Error', 'Please fill in all fields.');
+      setAlertTitle('Incomplete');
+      setAlertMessage('Please fill in all fields.');
+      setAlertType('error');
+      setAlertVisible(true);
       return;
     }
 
@@ -50,64 +63,111 @@ export default function SettingsScreen() {
     const parsedWeight = parseFloat(weight);
 
     if (isNaN(parsedHeight) || isNaN(parsedWeight) || parsedHeight <= 0 || parsedWeight <= 0) {
-      Alert.alert('Error', 'Please enter valid numbers for height and weight.');
+      setAlertTitle('Invalid Numbers');
+      setAlertMessage('Enter valid, positive numbers for height and weight.');
+      setAlertType('error');
+      setAlertVisible(true);
       return;
     }
 
     try {
       await saveUserProfile({ height: parsedHeight, weight: parsedWeight, goal });
-      Alert.alert('Success', 'Profile updated successfully!');
+      setAlertTitle('Saved');
+      setAlertMessage('Profile updated successfully.');
+      setAlertType('success');
+      setAlertVisible(true);
     } catch (error) {
       console.error('Failed to save profile:', error);
-      Alert.alert('Error', 'Failed to save profile. Please try again.');
+      setAlertTitle('Error');
+      setAlertMessage('Failed to save profile. Please try again.');
+      setAlertType('error');
+      setAlertVisible(true);
     }
   };
 
   const handleResetApp = async () => {
-    Alert.alert(
-      'Reset App',
-      'Are you sure you want to reset the app? This will clear all your workout history and profile data.',
-      [
-        {
-          text: 'Cancel',
-          style: 'cancel',
-        },
-        {
-          text: 'Reset',
-          onPress: async () => {
-            try {
-              // Clear workout history
-              const db = await getDB();
-              await db.runAsync('DELETE FROM workouts');
-              await db.runAsync('DELETE FROM exercises');
-              await db.runAsync('DELETE FROM sets');
+    setAlertTitle('Reset App');
+    setAlertMessage('This will clear all workout history and profile data. Continue?');
+    setAlertType('confirm');
+    setConfirmAction(() => async () => {
+      setAlertVisible(false);
+      try {
+        const db = await getDB();
+        await db.runAsync('DELETE FROM workouts');
+        await db.runAsync('DELETE FROM exercises');
+        await db.runAsync('DELETE FROM sets');
 
-              // Clear user profile
-              await deleteUserProfile();
+        await deleteUserProfile();
+        useWorkouts.setState({ currentWorkout: null, workouts: [] });
+        await loadWorkouts();
 
-              // For current workout in state
-              useWorkouts.setState({ currentWorkout: null, workouts: [] });
-
-              // Reload workouts after clearing
-              await loadWorkouts();
-
-              Alert.alert('Success', 'App has been reset. Please restart the app for full effect.');
-            } catch (error) {
-              console.error('Failed to reset app:', error);
-              Alert.alert('Error', 'Failed to reset app. Please try again.');
-            }
-          },
-        },
-      ]
-    );
+        setAlertTitle('Reset complete');
+        setAlertMessage('App data cleared. Please restart for full effect.');
+        setAlertType('success');
+        setAlertVisible(true);
+      } catch (error) {
+        console.error('Failed to reset app:', error);
+        setAlertTitle('Error');
+        setAlertMessage('Failed to reset app. Please try again.');
+        setAlertType('error');
+        setAlertVisible(true);
+      }
+    });
+    setAlertVisible(true);
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <Text style={[styles.title, { color: theme.text }]}>Settings</Text>
+    <ScrollView style={[styles.container, { backgroundColor: theme.background }]} showsVerticalScrollIndicator={false}>
+      <CustomAlert
+        visible={alertVisible}
+        title={alertTitle}
+        message={alertMessage}
+        type={alertType}
+        confirmText={alertType === 'confirm' ? 'Reset' : 'OK'}
+        cancelText="Cancel"
+        onConfirm={() => {
+          if (alertType === 'confirm') {
+            confirmAction();
+          } else {
+            setAlertVisible(false);
+          }
+        }}
+        onCancel={() => setAlertVisible(false)}
+      />
+      <Animated.Text entering={FadeIn.duration(600)} style={[styles.title, { color: theme.text }]}>Settings</Animated.Text>
+
+      {/* BMI Progress Chart */}
+      <Animated.View entering={SlideInDown.duration(600)} style={styles.section}>
+        <TouchableOpacity 
+          style={styles.expandableHeader}
+          onPress={() => setShowBMIChart(!showBMIChart)}
+          activeOpacity={0.7}
+        >
+          <View style={styles.expandableHeaderContent}>
+            <Ionicons name="stats-chart" size={24} color={theme.tint} />
+            <Text style={[styles.sectionTitle, { color: theme.text, flex: 1, marginBottom: 0 }]}>BMI Progress</Text>
+            <Animated.View style={{
+              transform: [{
+                rotate: showBMIChart ? '180deg' : '0deg'
+              }]
+            }}>
+              <Ionicons 
+                name="chevron-down"
+                size={24} 
+                color={theme.text} 
+              />
+            </Animated.View>
+          </View>
+        </TouchableOpacity>
+        {showBMIChart && (
+          <Animated.View entering={FadeIn.duration(500)} style={styles.chartContainer}>
+            <BMIProgressChart />
+          </Animated.View>
+        )}
+      </Animated.View>
 
       {/* Theme Switching */}
-      <View style={styles.section}>
+      <Animated.View entering={SlideInDown.delay(100).duration(600)} style={styles.section}>
         <Text style={[styles.sectionTitle, { color: theme.text }]}>Theme</Text>
         <Picker
           selectedValue={selectedTheme}
@@ -119,10 +179,10 @@ export default function SettingsScreen() {
           <Picker.Item label="Light" value="light" />
           <Picker.Item label="Dark" value="dark" />
         </Picker>
-      </View>
+      </Animated.View>
 
       {/* User Profile */}
-      <View style={styles.section}>
+      <Animated.View entering={SlideInDown.delay(200).duration(600)} style={styles.section}>
         <Text style={[styles.sectionTitle, { color: theme.text }]}>Profile</Text>
         <View style={styles.inputGroup}>
           <Text style={[styles.label, { color: theme.text }]}>Height (cm):</Text>
@@ -161,13 +221,13 @@ export default function SettingsScreen() {
           </Picker>
         </View>
         <CustomButton title="Save Profile Changes" onPress={handleSaveProfile} />
-      </View>
+      </Animated.View>
 
       {/* Reset App */}
-      <View style={styles.section}>
+      <Animated.View entering={SlideInDown.delay(300).duration(600)} style={styles.section}>
         <CustomButton title="Reset App" onPress={handleResetApp} />
-      </View>
-    </View>
+      </Animated.View>
+    </ScrollView>
   );
 }
 
@@ -175,7 +235,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     padding: 20,
-    gap: 20,
   },
   title: {
     fontSize: 24,
@@ -186,6 +245,18 @@ const styles = StyleSheet.create({
   section: {
     marginBottom: 20,
     gap: 10,
+  },
+  expandableHeader: {
+    marginBottom: 10,
+  },
+  expandableHeaderContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  chartContainer: {
+    marginTop: 10,
+    minHeight: 300,
   },
   sectionTitle: {
     fontSize: 20,

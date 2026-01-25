@@ -7,10 +7,10 @@ import {
   Text as DefaultText,
   View as DefaultView,
   TextInput as DefaultTextInput,
-  useColorScheme,
 } from 'react-native';
 
 import Colors from '@/constants/Colors';
+import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
 
 type ThemeProps = {
   lightColor?: string;
@@ -25,7 +25,7 @@ export function useThemeColor(
   props: { light?: string; dark?: string },
   colorName: keyof typeof Colors.light & keyof typeof Colors.dark
 ) {
-  const theme = useColorScheme() ?? 'light';
+  const theme = usePreferredColorScheme();
   const colorFromProps = props[theme];
 
   if (colorFromProps) {

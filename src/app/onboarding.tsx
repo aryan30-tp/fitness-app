@@ -1,25 +1,31 @@
-import { useState } from 'react';
-import { View, Text, TextInput, Button, Alert, StyleSheet } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, TextInput, Button, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
 import { useProfile } from '@/store';
 import CustomButton from '@/components/general/CustomButton';
 import { Picker } from '@react-native-picker/picker';
 import Colors from '@/constants/Colors';
-import { useColorScheme } from 'react-native';
+import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
+import { CustomAlert } from '@/components/general/CustomAlert';
 
 export default function OnboardingScreen() {
-  const colorScheme = useColorScheme();
-  const theme = Colors[colorScheme ?? 'light'];
+  const colorScheme = usePreferredColorScheme();
+  const theme = Colors[colorScheme];
 
   const [height, setHeight] = useState('');
   const [weight, setWeight] = useState('');
   const [goal, setGoal] = useState<'cutting' | 'bulking'>('cutting');
+  const [alertVisible, setAlertVisible] = useState(false);
+  const [alertTitle, setAlertTitle] = useState('');
+  const [alertMessage, setAlertMessage] = useState('');
 
   const saveProfile = useProfile((state) => state.saveUserProfile);
 
   const handleSaveProfile = async () => {
     if (!height || !weight || !goal) {
-      Alert.alert('Error', 'Please fill in all fields.');
+      setAlertTitle('Incomplete');
+      setAlertMessage('Please fill in all fields.');
+      setAlertVisible(true);
       return;
     }
 
@@ -27,7 +33,9 @@ export default function OnboardingScreen() {
     const parsedWeight = parseFloat(weight);
 
     if (isNaN(parsedHeight) || isNaN(parsedWeight) || parsedHeight <= 0 || parsedWeight <= 0) {
-      Alert.alert('Error', 'Please enter valid numbers for height and weight.');
+      setAlertTitle('Invalid Numbers');
+      setAlertMessage('Enter valid, positive numbers for height and weight.');
+      setAlertVisible(true);
       return;
     }
 
@@ -36,13 +44,22 @@ export default function OnboardingScreen() {
       router.replace('/(tabs)'); // Redirect to home tabs after onboarding
     } catch (error) {
       console.error('Failed to save profile:', error);
-      Alert.alert('Error', 'Failed to save profile. Please try again.');
+      setAlertTitle('Error');
+      setAlertMessage('Failed to save profile. Please try again.');
+      setAlertVisible(true);
     }
   };
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <Text style={[styles.title, { color: theme.text }]}>Welcome to Fitness App!</Text>
+      <CustomAlert
+        visible={alertVisible}
+        title={alertTitle}
+        message={alertMessage}
+        type={alertTitle === 'Error' ? 'error' : 'info'}
+        onConfirm={() => setAlertVisible(false)}
+      />
+      <Text style={[styles.title, { color: theme.text }]}>Welcome to FitYou!</Text>
       <Text style={[styles.subtitle, { color: theme.text }]}>Let's set up your profile.</Text>
 
       <View style={styles.inputGroup}>

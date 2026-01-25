@@ -1,7 +1,7 @@
 import React from 'react';
 import { Modal, View, Text, FlatList, Pressable, StyleSheet } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useColorScheme } from 'react-native';
+import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
 import Colors from '@/constants/Colors';
 import { useChat } from '@/store';
 import dayjs from 'dayjs';
@@ -14,8 +14,8 @@ type ChatHistoryModalProps = {
 
 export function ChatHistoryModal({ isVisible, onClose }: ChatHistoryModalProps) {
   const { chatSessions, loadChatSessions, setCurrentChatSession, deleteChatSession } = useChat();
-  const colorScheme = useColorScheme();
-  const theme = Colors[colorScheme ?? 'light'];
+  const colorScheme = usePreferredColorScheme();
+  const theme = Colors[colorScheme];
 
   const handleSelectSession = async (sessionId: string) => {
     await setCurrentChatSession(sessionId);

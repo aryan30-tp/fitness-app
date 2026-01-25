@@ -1,16 +1,27 @@
 import { Link, router, useFocusEffect } from 'expo-router';
-import { View } from '@/components/general/Themed';
+import { View, Text } from '@/components/general/Themed';
 import CustomButton from '@/components/general/CustomButton';
 import WorkoutListItem from '@/components/workouts/WorkoutListItem';
-import { FlatList, Alert } from 'react-native';
-import { useWorkouts } from '@/store';
-import { useCallback } from 'react';
+import { FlatList, Alert, StyleSheet } from 'react-native';
+import { useWorkouts, useProfile } from '@/store';
+import { useCallback, useState, useEffect } from 'react';
+import Colors from '@/constants/Colors';
+import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { WeeklyUpdateModal } from '@/components/general/WeeklyUpdateModal';
+import Animated, { FadeIn, SlideInDown, SlideInUp } from 'react-native-reanimated';
 
 export default function HomeScreen() {
   const currentWorkout = useWorkouts((state) => state.currentWorkout);
   const startWorkout = useWorkouts((state) => state.startWorkout);
   const workouts = useWorkouts((state) => state.workouts);
   const loadWorkouts = useWorkouts((state) => state.loadWorkouts);
+  const colorScheme = usePreferredColorScheme();
+  
+  const userProfile = useProfile((state) => state.userProfile);
+  const saveUserProfile = useProfile((state) => state.saveUserProfile);
+  const [showWeeklyModal, setShowWeeklyModal] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -25,6 +36,47 @@ export default function HomeScreen() {
     }, [loadWorkouts])
   );
 
+  // Check if weekly update is needed
+  useEffect(() => {
+    if (!userProfile) return;
+
+    const oneWeekInMs = 7 * 24 * 60 * 60 * 1000;
+    const lastUpdate = userProfile.lastWeightHeightUpdate || 0;
+    const now = Date.now();
+
+    if (now - lastUpdate >= oneWeekInMs) {
+      setShowWeeklyModal(true);
+    }
+  }, [userProfile]);
+
+  const handleWeeklyUpdate = async (weight: number, height: number) => {
+    if (!userProfile) return;
+
+    try {
+      await saveUserProfile({
+        ...userProfile,
+        weight,
+        height,
+        lastWeightHeightUpdate: Date.now(),
+      });
+      setShowWeeklyModal(false);
+      Alert.alert('Success', 'Your profile has been updated!');
+    } catch (e) {
+      Alert.alert('Error', 'Could not update profile.');
+    }
+  };
+
+  const handleDismissWeeklyModal = async () => {
+    // Update the timestamp so it doesn't show again immediately
+    if (userProfile) {
+      await saveUserProfile({
+        ...userProfile,
+        lastWeightHeightUpdate: Date.now(),
+      });
+    }
+    setShowWeeklyModal(false);
+  };
+
   const onStartWorkout = async () => {
     try {
       await startWorkout();
@@ -38,25 +90,185 @@ export default function HomeScreen() {
     <View
       style={{
         flex: 1,
-        gap: 10,
-        padding: 10,
         backgroundColor: 'transparent',
       }}
     >
-      {currentWorkout ? (
-        <Link href="/workout/current" asChild>
-          <CustomButton title="Resume workout" />
-        </Link>
-      ) : (
-        <CustomButton title="Start new workout" onPress={onStartWorkout} />
+      {userProfile && (
+        <WeeklyUpdateModal
+          visible={showWeeklyModal}
+          currentProfile={userProfile}
+          onUpdate={handleWeeklyUpdate}
+          onDismiss={handleDismissWeeklyModal}
+        />
       )}
 
-      <FlatList
-        data={workouts}
-        contentContainerStyle={{ gap: 8 }}
-        renderItem={({ item }) => <WorkoutListItem workout={item} />}
-        showsVerticalScrollIndicator={false}
-      />
+      <View style={styles.header}>
+        <Animated.Text entering={FadeIn.duration(600)} style={styles.headerTitle}>Home</Animated.Text>
+        {workouts.length > 0 && (
+          <Animated.View entering={FadeIn.delay(200).duration(600)} style={styles.statsRow}>
+            <Animated.View entering={SlideInDown.delay(300).duration(600)} style={[styles.statCard, { backgroundColor: colorScheme === 'dark' ? 'rgba(255, 107, 53, 0.15)' : 'rgba(10, 79, 6, 0.15)' }]}>
+              <Ionicons name="barbell" size={20} color={Colors[colorScheme].tint} />
+              <Text style={styles.statNumber}>{workouts.length}</Text>
+              <Text style={styles.statLabel}>Workouts</Text>
+            </Animated.View>
+            <Animated.View entering={SlideInDown.delay(400).duration(600)} style={[styles.statCard, { backgroundColor: colorScheme === 'dark' ? 'rgba(255, 107, 53, 0.15)' : 'rgba(10, 79, 6, 0.15)' }]}>
+              <Ionicons name="flame" size={20} color={Colors[colorScheme].tint} />
+              <Text style={styles.statNumber}>{workouts.reduce((sum, w) => sum + (w.exercises?.length || 0), 0)}</Text>
+              <Text style={styles.statLabel}>Exercises</Text>
+            </Animated.View>
+          </Animated.View>
+        )}
+      </View>
+      
+      <View style={styles.content}>
+        <Animated.View entering={SlideInUp.delay(300).duration(600)} style={styles.buttonContainer}>
+          {currentWorkout ? (
+            <Link href="/workout/current" asChild>
+              <CustomButton title="Resume workout" />
+            </Link>
+          ) : (
+            <CustomButton title="Start new workout" onPress={onStartWorkout} />
+          )}
+        </Animated.View>
+
+        {workouts.length > 0 && (
+          <Animated.View entering={FadeIn.delay(400).duration(600)} style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Recent Workouts</Text>
+            <Ionicons name="time-outline" size={18} color={Colors[colorScheme].tint} />
+          </Animated.View>
+        )}
+
+        <FlatList
+          data={workouts}
+          contentContainerStyle={{ gap: 8, paddingBottom: 20 }}
+          renderItem={({ item }) => <WorkoutListItem workout={item} />}
+          showsVerticalScrollIndicator={false}
+          ListEmptyComponent={
+            <View style={styles.emptyContainer}>
+              <View style={[styles.emptyIconCircle, { backgroundColor: colorScheme === 'dark' ? 'rgba(255, 107, 53, 0.1)' : 'rgba(10, 79, 6, 0.1)' }]}>
+                <Ionicons name="fitness" size={64} color={Colors[colorScheme].tint} />
+              </View>
+              <Text style={styles.emptyTitle}>Ready to Transform?</Text>
+              <Text style={styles.emptyText}>
+                Your fitness journey starts with a single workout. Let's make it count!
+              </Text>
+              <View style={styles.tipsContainer}>
+                <View style={styles.tipRow}>
+                  <Ionicons name="checkmark-circle" size={20} color={Colors[colorScheme].tint} />
+                  <Text style={styles.tipText}>Track your progress effortlessly</Text>
+                </View>
+                <View style={styles.tipRow}>
+                  <Ionicons name="checkmark-circle" size={20} color={Colors[colorScheme].tint} />
+                  <Text style={styles.tipText}>Get AI-powered workout suggestions</Text>
+                </View>
+                <View style={styles.tipRow}>
+                  <Ionicons name="checkmark-circle" size={20} color={Colors[colorScheme].tint} />
+                  <Text style={styles.tipText}>Build strength consistently</Text>
+                </View>
+              </View>
+            </View>
+          }
+        />
+      </View>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  header: {
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 12,
+    backgroundColor: 'transparent',
+  },
+  headerTitle: {
+    fontSize: 32,
+    fontWeight: 'bold',
+    marginBottom: 16,
+  },
+  statsRow: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 8,
+  },
+  statCard: {
+    flex: 1,
+    padding: 16,
+    borderRadius: 16,
+    alignItems: 'center',
+    gap: 4,
+  },
+  statNumber: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    marginTop: 4,
+  },
+  statLabel: {
+    fontSize: 12,
+    opacity: 0.7,
+  },
+  content: {
+    flex: 1,
+    paddingHorizontal: 10,
+    backgroundColor: 'transparent',
+  },
+  buttonContainer: {
+    marginBottom: 16,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 4,
+    paddingVertical: 8,
+    backgroundColor: 'transparent',
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+  },
+  emptyContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingTop: 40,
+    paddingHorizontal: 30,
+    backgroundColor: 'transparent',
+  },
+  emptyIconCircle: {
+    width: 140,
+    height: 140,
+    borderRadius: 70,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 24,
+  },
+  emptyTitle: {
+    fontSize: 28,
+    fontWeight: 'bold',
+    marginBottom: 12,
+    textAlign: 'center',
+  },
+  emptyText: {
+    fontSize: 16,
+    textAlign: 'center',
+    opacity: 0.7,
+    lineHeight: 24,
+    marginBottom: 32,
+  },
+  tipsContainer: {
+    gap: 12,
+    alignSelf: 'stretch',
+  },
+  tipRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 16,
+  },
+  tipText: {
+    fontSize: 15,
+    flex: 1,
+    opacity: 0.8,
+  },
+});

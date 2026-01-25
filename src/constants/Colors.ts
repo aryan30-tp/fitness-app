@@ -1,21 +1,25 @@
-const tintColorLight = '#00C1A5';
-const tintColorDark = '#56EDDC';
+const tintColorLight = '#0A4F06';
+const tintColorDark = '#FF6B35'; // Orange for dark theme
 
 export default {
   light: {
-    text: '#121212',
-    background: '#fff',
+    text: '#1a1a1a',
+    background: '#F2F2F2',
     tint: tintColorLight,
-    tabIconDefault: '#ccc',
+    tabIconDefault: '#666666',
     tabIconSelected: tintColorLight,
-    textInputBackground: '#f0f0f0',
+    textInputBackground: '#ffffff',
+    gradientStart: '#0A4F06',
+    gradientEnd: '#1B8A16',
   },
   dark: {
     text: '#fff',
-    background: '#121212',
+    background: '#0a0a0a',
     tint: tintColorDark,
-    tabIconDefault: '#ccc',
+    tabIconDefault: '#888',
     tabIconSelected: tintColorDark,
-    textInputBackground: '#191919',
+    textInputBackground: '#1a1a1a',
+    gradientStart: '#000000',
+    gradientEnd: '#1a0a00',
   },
 };

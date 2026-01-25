@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useColorScheme } from 'react-native';
+import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
 import Colors from '@/constants/Colors';
 
 type ChatHistoryButtonProps = {
@@ -9,8 +9,8 @@ type ChatHistoryButtonProps = {
 };
 
 export function ChatHistoryButton({ onPress }: ChatHistoryButtonProps) {
-  const colorScheme = useColorScheme();
-  const theme = Colors[colorScheme ?? 'light'];
+  const colorScheme = usePreferredColorScheme();
+  const theme = Colors[colorScheme];
 
   return (
     <Pressable

@@ -11,6 +11,8 @@ import { getWorkoutTotalWeight } from '@/services/workoutService';
 import { calculateDuration } from '@/utils/time';
 import CustomButton from '@/components/general/CustomButton';
 import { useWorkouts } from '@/store';
+import Colors from '@/constants/Colors';
+import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
 
 type WorkoutListItem = {
   workout: WorkoutWithExercises;
@@ -18,6 +20,8 @@ type WorkoutListItem = {
 
 export default function WorkoutListItem({ workout }: WorkoutListItem) {
   const deleteWorkout = useWorkouts((state) => state.deleteWorkout);
+  const colorScheme = usePreferredColorScheme();
+  const theme = Colors[colorScheme];
 
   const handleDelete = async () => {
     await deleteWorkout(workout.id);
@@ -49,11 +53,11 @@ export default function WorkoutListItem({ workout }: WorkoutListItem) {
           const bestSet = getBestSet(exercise.sets);
           return (
             <View key={exercise.id} style={styles.row}>
-              <Text style={{ color: 'gray' }}>
+              <Text style={{ color: theme.tabIconDefault }}>
                 {exercise.sets.length} x {exercise.name}
               </Text>
               {bestSet && (
-                <Text style={{ color: 'gray' }}>
+                <Text style={{ color: theme.tabIconDefault }}>
                   {bestSet.reps}{' '}
                   {bestSet.weight ? `x ${bestSet.weight} kg` : 'reps'}
                 </Text>
@@ -63,16 +67,16 @@ export default function WorkoutListItem({ workout }: WorkoutListItem) {
         })}
 
         {/* Footer */}
-        <View style={styles.footer}>
+        <View style={[styles.footer, { borderTopColor: theme.tabIconDefault }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <FontAwesome5 name="clock" size={16} color="gray" />
-            <Text style={{ color: 'gray' }}>
+            <FontAwesome5 name="clock" size={16} color={theme.tabIconDefault} />
+            <Text style={{ color: theme.tabIconDefault }}>
               {calculateDuration(workout.createdAt, workout.finishedAt)}
             </Text>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <FontAwesome5 name="weight-hanging" size={16} color="gray" />
-            <Text style={{ color: 'gray' }}>
+            <FontAwesome5 name="weight-hanging" size={16} color={theme.tabIconDefault} />
+            <Text style={{ color: theme.tabIconDefault }}>
               {getWorkoutTotalWeight(workout)} kg
             </Text>
           </View>
@@ -94,7 +98,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 20,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#333',
     marginTop: 10,
     paddingTop: 10,
   },

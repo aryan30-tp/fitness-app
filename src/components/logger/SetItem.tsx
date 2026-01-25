@@ -1,6 +1,6 @@
 import { View, Text, TextInput } from '@/components/general/Themed';
 import { ExerciseSet } from '@/types/models';
-import { useState } from 'react';
+import { useState, useCallback, memo } from 'react';
 import { StyleSheet } from 'react-native';
 // TODO: In newer version of GH, import the Reanimated version
 // import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
@@ -13,30 +13,40 @@ type SetItem = {
   set: ExerciseSet;
 };
 
-export default function SetItem({ index, set }: SetItem) {
+function SetItemComponent({ index, set }: SetItem) {
   const [weight, setWeight] = useState(set.weight?.toString() || '');
   const [reps, setReps] = useState(set.reps?.toString() || '');
 
   const updateSet = useWorkouts((state) => state.updateSet);
   const deleteSet = useWorkouts((state) => state.deleteSet);
 
-  const handleWeightChange = async () => {
-    await updateSet(set.id, { weight: parseFloat(weight) });
-  };
+  const handleWeightChange = useCallback(async (newWeight: string) => {
+    setWeight(newWeight);
+    if (newWeight.trim()) {
+      await updateSet(set.id, { weight: parseFloat(newWeight) });
+    }
+  }, [set.id, updateSet]);
 
-  const handleRepsChange = async () => {
-    await updateSet(set.id, { reps: parseInt(reps) });
-  };
+  const handleRepsChange = useCallback(async (newReps: string) => {
+    setReps(newReps);
+    if (newReps.trim()) {
+      await updateSet(set.id, { reps: parseInt(newReps) });
+    }
+  }, [set.id, updateSet]);
 
-  const renderRightActions = () => (
+  const handleDelete = useCallback(() => {
+    deleteSet(set.id);
+  }, [set.id, deleteSet]);
+
+  const renderRightActions = useCallback(() => (
     <CustomButton
-      onPress={() => deleteSet(set.id)}
+      onPress={handleDelete}
       title="Delete"
       type="link"
       style={{ width: 'auto', padding: 5 }}
       color="crimson"
     />
-  );
+  ), [handleDelete]);
 
   return (
     <Swipeable renderRightActions={renderRightActions}>
@@ -46,18 +56,16 @@ export default function SetItem({ index, set }: SetItem) {
         <TextInput
           placeholder="50"
           value={weight}
-          onChangeText={setWeight}
+          onChangeText={handleWeightChange}
           style={styles.input}
           keyboardType="numeric"
-          onBlur={handleWeightChange}
         />
         <TextInput
           placeholder="8"
           value={reps}
-          onChangeText={setReps}
+          onChangeText={handleRepsChange}
           style={styles.input}
           keyboardType="numeric"
-          onBlur={handleRepsChange}
         />
       </View>
     </Swipeable>
@@ -83,3 +91,5 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 });
+
+export default memo(SetItemComponent);
