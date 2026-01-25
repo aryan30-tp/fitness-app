@@ -1,5 +1,6 @@
 import { Stack, router } from 'expo-router'; // Add router
 import { Platform, StyleSheet } from 'react-native';
+import * as SplashScreen from 'expo-splash-screen';
 import {
   ThemeProvider,
   DefaultTheme,
@@ -10,7 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { LinearGradient } from 'expo-linear-gradient';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { useDrizzleStudio } from 'expo-drizzle-studio-plugin';
 import * as SQLite from 'expo-sqlite';
@@ -20,6 +21,10 @@ import { dbName, getDB } from '@/db';
 import { useWorkouts, useProfile } from '@/store'; // Add useProfile
 import { useEffect, useRef, useState } from 'react';
 import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
+import CustomSplashScreen from '@/components/general/SplashScreen';
+
+// Keep the native splash visible until we decide to hide it
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 DarkTheme.colors.primary = Colors.dark.tint;
 DefaultTheme.colors.primary = Colors.light.tint;
@@ -36,10 +41,14 @@ export default function RootLayout() {
   const userProfile = useProfile((state) => state.userProfile); // Add this
   const [appIsReady, setAppIsReady] = useState(false);
   const [initialLoadComplete, setInitialLoadComplete] = useState(false); // New state
+  const [splashDone, setSplashDone] = useState(false);
+  const splashDelayTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [previousTheme, setPreviousTheme] = useState(theme);
   const transition = useSharedValue(1);
   const lastThemeRef = useRef(theme);
+  const splashOpacity = useSharedValue(1);
+  const [nativeSplashHidden, setNativeSplashHidden] = useState(false);
 
   useEffect(() => {
     async function prepare() {
@@ -74,6 +83,13 @@ export default function RootLayout() {
     }
   }, [colorScheme]);
 
+  // Hide the native splash once app is ready and theme has resolved
+  useEffect(() => {
+    if (appIsReady && !nativeSplashHidden) {
+      SplashScreen.hideAsync().finally(() => setNativeSplashHidden(true));
+    }
+  }, [appIsReady, nativeSplashHidden, colorScheme]);
+
   // Smoothly crossfade between theme backgrounds
   useEffect(() => {
     const oldTheme = lastThemeRef.current;
@@ -83,12 +99,27 @@ export default function RootLayout() {
     transition.value = withTiming(1, { duration: 1500 });
   }, [theme, transition]);
 
+  // Fade out splash once app is ready
+  useEffect(() => {
+    if (appIsReady) {
+      // wait a bit before fading out to let splash linger
+      splashDelayTimer.current = setTimeout(() => {
+        splashOpacity.value = withTiming(0, { duration: 2000 }, (finished) => {
+          if (finished) {
+            runOnJS(setSplashDone)(true);
+          }
+        });
+      }, 2000);
+    }
+    return () => {
+      if (splashDelayTimer.current) {
+        clearTimeout(splashDelayTimer.current);
+      }
+    };
+  }, [appIsReady, splashOpacity]);
+
   const newThemeOpacity = useAnimatedStyle(() => ({ opacity: transition.value }));
   const oldThemeOpacity = useAnimatedStyle(() => ({ opacity: 1 - transition.value }));
-
-  if (!appIsReady) {
-    return null;
-  }
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -112,6 +143,21 @@ export default function RootLayout() {
             </ThemeProvider>
           </Animated.View>
         </SafeAreaView>
+        {!splashDone && (
+          <Animated.View
+            style={[
+              StyleSheet.absoluteFill,
+              styles.splashOverlay,
+              {
+                opacity: splashOpacity,
+                backgroundColor: colorScheme === 'dark' ? '#000' : '#fff',
+              },
+            ]}
+            pointerEvents="none"
+          >
+            <CustomSplashScreen />
+          </Animated.View>
+        )}
       </Animated.View>
     </GestureHandlerRootView>
   );
@@ -124,5 +170,10 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
+  },
+  splashOverlay: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'transparent',
   },
 });
