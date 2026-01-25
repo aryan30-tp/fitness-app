@@ -30,4 +30,5 @@ export type DbChatMessage = {
   type: string; // 'user' or 'bot'
   text: string;
   timestamp: string;
+  bot_response_content?: string; // New field for structured bot responses
 };

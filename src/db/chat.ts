@@ -1,4 +1,4 @@
-import { ChatSession, ChatMessage } from '@/types/models';
+import { ChatSession, ChatMessage, BotResponseContent } from '@/types/models';
 import { getDB } from './index';
 import * as Crypto from 'expo-crypto';
 import dayjs from 'dayjs';
@@ -13,12 +13,21 @@ const parseChatSession = (dbChatSession: DbChatSession): ChatSession => {
 };
 
 const parseChatMessage = (dbChatMessage: DbChatMessage): ChatMessage => {
+  let botResponseContent: BotResponseContent | { response: string } | undefined;
+  if (dbChatMessage.bot_response_content) {
+    try {
+      botResponseContent = JSON.parse(dbChatMessage.bot_response_content);
+    } catch (e) {
+      console.error("Failed to parse bot_response_content:", e);
+    }
+  }
   return {
     id: dbChatMessage.id,
     chatSessionId: dbChatMessage.chat_session_id,
     type: dbChatMessage.type as 'user' | 'bot',
     text: dbChatMessage.text,
     timestamp: dbChatMessage.timestamp,
+    botResponseContent: botResponseContent, // Include parsed content
   };
 };
 
@@ -43,7 +52,8 @@ export async function createChatSession(title: string): Promise<ChatSession> {
 export async function saveChatMessage(
   sessionId: string,
   type: 'user' | 'bot',
-  text: string
+  text: string,
+  botResponseContent?: BotResponseContent | { response: string } // New parameter
 ): Promise<ChatMessage> {
   const db = await getDB();
   const newMessage: ChatMessage = {
@@ -52,15 +62,19 @@ export async function saveChatMessage(
     type,
     text,
     timestamp: dayjs().toISOString(),
+    botResponseContent: botResponseContent, // Assign new parameter
   };
 
+  const serializedContent = botResponseContent ? JSON.stringify(botResponseContent) : null;
+
   await db.runAsync(
-    'INSERT INTO chat_messages (id, chat_session_id, type, text, timestamp) VALUES (?, ?, ?, ?, ?)',
+    'INSERT INTO chat_messages (id, chat_session_id, type, text, timestamp, bot_response_content) VALUES (?, ?, ?, ?, ?, ?)',
     newMessage.id,
     newMessage.chatSessionId,
     newMessage.type,
     newMessage.text,
-    newMessage.timestamp
+    newMessage.timestamp,
+    serializedContent // Pass serialized content
   );
 
   return newMessage;

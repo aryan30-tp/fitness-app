@@ -8,7 +8,7 @@ import { useProfile, useWorkouts, useChat } from '@/store'; // Add useChat
 import { generateWorkoutSuggestion } from '@/services/geminiService';
 import { router } from 'expo-router';
 import { useNavigation } from '@react-navigation/native'; // New Import
-import { WorkoutSuggestion, Message } from '@/types/models'; // This should be the only import
+import { WorkoutSuggestion, Message, BotResponseContent } from '@/types/models'; // This should be the only import
 import { ChatHistoryModal } from '@/components/chatbot/ChatHistoryModal';
 import { NewChatButton } from '@/components/chatbot/NewChatButton'; // New Import
 import { ChatHistoryButton } from '@/components/chatbot/ChatHistoryButton'; // New Import
@@ -72,8 +72,9 @@ export default function ChatbotScreen() {
     // Add user message to current session immediately
     await addMessage('user', prompt); // Save user message to DB
     
-    let botResponseText = "I apologize, but I'm having trouble generating a workout suggestion right now. Please try again later.";
-    let parsedWorkout: WorkoutSuggestion | null = null;
+    let botMessageText = "I apologize, but I'm having trouble generating a workout suggestion right now. Please try again later.";
+    let botMessageContent: BotResponseContent | { response: string } | undefined;
+    let parsedWorkout: WorkoutSuggestion | null = null; // Still needed for the "Go" button
 
     try {
       if (!userProfile) {
@@ -89,89 +90,102 @@ export default function ChatbotScreen() {
       - Recommended reps (e.g., "8-12", "to failure")
       - Recommended weight (e.g., "50kg", "bodyweight", "light", "heavy")
       
-      Present this as a conversational response. If you think the request is a workout suggestion, include the exercises formatted clearly within a JSON object at the end of your conversational response. The JSON object should have a single key "workout" which is an array of exercise objects. Each exercise object MUST have "name" (string), "sets" (number), "reps" (string), and "weight" (string).
+      Present your response as a JSON object with the following keys:
+      - "introMessage": (string) A friendly conversational introduction.
+      - "workoutPlan": (array of objects) Each object representing an exercise with "name" (string), "sets" (number), "reps" (string), and "weight" (string).
+      - "explanationAfterTable": (string) A detailed explanation about the workout or exercises, to be displayed after the workout table.
+      - "outroMessage": (string) A friendly conversational closing remark.
       
-      If the user asks anything unrelated to fitness or workouts, or if you cannot generate a workout suggestion, respond conversationally with "I am just a trainer for fitness and workouts. How can I help you with your fitness goals today?". Do NOT include any JSON in such cases.
+      If the user asks anything unrelated to fitness or workouts, or if you cannot generate a workout suggestion, respond conversationally within a JSON object with a single key "response" containing "I am just a trainer for fitness and workouts. How can I help you with your fitness goals today?". Do NOT include any other keys in such cases.
       
-      Example Conversational Response with JSON:
-      "Alright, based on your goal of ${userProfile.goal}, here's a great workout for ${prompt}!
-      
-      1. Barbell Bench Press: 3 sets of 8-12 reps (50kg)
-      2. Incline Dumbbell Press: 3 sets of 10-15 reps (20kg dumbbells)
-      3. Cable Crossover: 3 sets of 12-15 reps (moderate weight)
-      
-      Let me know if you'd like to try this one!
-      
+      Example of a workout suggestion JSON response:
       {
-        "workout": [
+        "introMessage": "Alright, based on your goal of ${userProfile.goal}, here's a great workout for ${prompt}!",
+        "workoutPlan": [
           { "name": "Barbell Bench Press", "sets": 3, "reps": "8-12", "weight": "50kg" },
           { "name": "Incline Dumbbell Press", "sets": 3, "reps": "10-15", "weight": "20kg dumbbells" },
           { "name": "Cable Crossover", "sets": 3, "reps": "12-15", "weight": "moderate weight" }
-        ]
-      }"
+        ],
+        "explanationAfterTable": "Barbell Bench Press is a compound exercise targeting the chest, shoulders, and triceps. Incline Dumbbell Press emphasizes the upper chest. Cable Crossovers provide a good stretch and contraction for the chest muscles. Focus on controlled movements and proper form.",
+        "outroMessage": "Let me know if you'd like to try this one! Remember to focus on form and listen to your body."
+      }
       
       User's request: "${prompt}"`;
 
       const geminiResponse = await generateWorkoutSuggestion(fullPrompt);
-      botResponseText = geminiResponse; // Store raw response for debugging/display
 
       // Attempt to extract and parse JSON response
-      const jsonRegex = /```json\n([\s\S]*?)\n```/; // Assuming Gemini might wrap JSON in markdown code block
+      const jsonRegex = /```json\n([\s\S]*?)\n```/;
       const jsonMatch = geminiResponse.match(jsonRegex);
       
-      let conversationalText = geminiResponse; // Default to full response
       let extractedJsonString: string | undefined;
 
       if (jsonMatch && jsonMatch[1]) {
         extractedJsonString = jsonMatch[1];
-        // Remove the JSON block from the conversational text for display
-        conversationalText = geminiResponse.replace(jsonMatch[0], '').trim();
       }
 
       try {
         if (extractedJsonString) {
           const jsonResponse = JSON.parse(extractedJsonString);
-          if (jsonResponse.response) { // If it's a "I am just a trainer" response
-            botResponseText = jsonResponse.response;
-            setShowActionButtons(false); // Ensure buttons are hidden for non-workout responses
-          } else if (jsonResponse.workout && Array.isArray(jsonResponse.workout)) { // Changed from 'exercises' to 'workout' key
-            parsedWorkout = { exercises: jsonResponse.workout } as WorkoutSuggestion;
-            botResponseText = conversationalText; // Display only the conversational part
-            setShowActionButtons(true); // Show buttons only if a valid workout is parsed
-          } else {
-              // If JSON is there but not recognized, display full conversational text
-              botResponseText = conversationalText;
-              setShowActionButtons(false);
+
+          // Check if it's a generic "I am just a trainer" response
+          if (jsonResponse.response) {
+            botMessageContent = { response: jsonResponse.response };
+            botMessageText = jsonResponse.response;
+            setShowActionButtons(false);
+          } 
+          // Check if it's a structured workout plan response
+          else if (jsonResponse.workoutPlan && Array.isArray(jsonResponse.workoutPlan) && 
+                     jsonResponse.introMessage && jsonResponse.explanationAfterTable && jsonResponse.outroMessage) {
+            botMessageContent = {
+              introMessage: jsonResponse.introMessage,
+              workoutPlan: jsonResponse.workoutPlan,
+              explanationAfterTable: jsonResponse.explanationAfterTable,
+              outroMessage: jsonResponse.outroMessage,
+            };
+            botMessageText = jsonResponse.introMessage; // Display intro as main text for now
+            parsedWorkout = { exercises: jsonResponse.workoutPlan }; // For "Go" button
+            setShowActionButtons(true);
+          } 
+          // If JSON is there but not recognized, fallback to full conversational text
+          else {
+            botMessageText = geminiResponse; // Use full response if not structured JSON
+            botMessageContent = { response: geminiResponse };
+            setShowActionButtons(false);
           }
         } else {
             // No JSON found, display full response as conversational
-            botResponseText = conversationalText;
+            botMessageText = geminiResponse;
+            botMessageContent = { response: geminiResponse };
             setShowActionButtons(false);
         }
       } catch (jsonError) {
         console.warn("Could not parse extracted JSON. Displaying full response as conversational:", geminiResponse);
-        // If JSON parsing fails, use full response as bot's text
-        botResponseText = conversationalText; // Use conversational part if extracted, else full geminiResponse
+        botMessageText = geminiResponse;
+        botMessageContent = { response: geminiResponse };
         setShowActionButtons(false);
       }
-      await addMessage('bot', botResponseText); // Save bot message to DB
       
+      await addMessage('bot', botMessageText, botMessageContent); // Pass structured content
+
       if (parsedWorkout) {
         setWorkoutSuggestion(parsedWorkout);
         setShowActionButtons(true);
       } else {
+        setWorkoutSuggestion(null); // Ensure workoutSuggestion is null if no workout plan
         setShowActionButtons(false);
       }
 
     } catch (error: any) {
       console.error('Error sending message to Gemini:', error);
       if (error.message.includes("User profile not loaded")) {
-        botResponseText = "Please complete your profile in the Settings tab before asking for workout suggestions.";
+        botMessageText = "Please complete your profile in the Settings tab before asking for workout suggestions.";
       } else {
-        botResponseText = "I apologize, but I'm having trouble generating a workout suggestion right now. Please try again later.";
+        botMessageText = "I apologize, but I'm having trouble generating a workout suggestion right now. Please try again later.";
       }
-      await addMessage('bot', botResponseText); // Save error message to DB
-      Alert.alert('Error', botResponseText);
+      botMessageContent = { response: botMessageText };
+      await addMessage('bot', botMessageText, botMessageContent); // Save error message with structured content
+      Alert.alert('Error', botMessageText);
     } finally {
       setIsLoading(false);
       setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 100);
@@ -218,15 +232,78 @@ export default function ChatbotScreen() {
   };
 
 
+  const renderTextWithBold = (text: string, theme: any) => {
+    const parts = text.split(/(\*\*.*?\*\*)/g); // Split by bold segments
+    return parts.map((part, index) => {
+      if (part.startsWith('**') && part.endsWith('**')) {
+        return (
+          <Text key={index} style={{ fontWeight: 'bold', color: theme.text, letterSpacing: 0.5 }}>
+            {part.slice(2, -2)}
+          </Text>
+        );
+      }
+      return (
+        <Text key={index} style={{ color: theme.text, letterSpacing: 0.5 }}>
+          {part}
+        </Text>
+      );
+    });
+  };
+
+  const WorkoutTable = ({ workoutPlan, theme }: { workoutPlan: BotResponseContent['workoutPlan']; theme: any }) => (
+    <View style={[styles.tableContainer, { borderColor: theme.tabIconDefault }]}>
+      <View style={[styles.tableHeader, { backgroundColor: theme.tint }]}>
+        <Text style={[styles.tableHeaderText, { color: Colors.light.text, borderRightWidth: 1, borderColor: theme.tabIconDefault }]}>Exercise</Text>
+        <Text style={[styles.tableHeaderText, { color: Colors.light.text, borderRightWidth: 1, borderColor: theme.tabIconDefault }]}>Sets</Text>
+        <Text style={[styles.tableHeaderText, { color: Colors.light.text, borderRightWidth: 1, borderColor: theme.tabIconDefault }]}>Reps</Text>
+        <Text style={[styles.tableHeaderText, { color: Colors.light.text }]}>Weight</Text>
+      </View>
+          {workoutPlan.map((exercise: { name: string; sets: number; reps: string; weight?: string }, index) => ( // Added explicit typing
+            <View key={index} style={[styles.tableRow, { borderBottomColor: theme.tabIconDefault }]}>
+              <Text style={[styles.tableCell, { color: theme.text, borderRightWidth: 1, borderColor: theme.tabIconDefault }]}>{exercise.name}</Text>
+              <Text style={[styles.tableCell, { color: theme.text, borderRightWidth: 1, borderColor: theme.tabIconDefault }]}>{exercise.sets}</Text>
+              <Text style={[styles.tableCell, { color: theme.text, borderRightWidth: 1, borderColor: theme.tabIconDefault }]}>{exercise.reps}</Text>
+              <Text style={[styles.tableCell, { color: theme.text }]}>{exercise.weight}</Text>
+            </View>
+          ))}    </View>
+  );
+
   const renderMessage = ({ item }: { item: Message }) => (
     <View style={[
       styles.messageBubble,
       item.type === 'user' ? styles.userBubble : styles.botBubble,
       { backgroundColor: item.type === 'user' ? theme.tint : theme.textInputBackground },
     ]}>
-      <Text style={{ color: item.type === 'user' ? Colors.light.text : theme.text }}>
-        {item.text}
-      </Text>
+      {item.type === 'user' ? (
+        <Text style={{ color: Colors.light.text, letterSpacing: 0.5 }}>
+          {item.text}
+        </Text>
+      ) : (
+        // Bot message rendering
+        item.botResponseContent && 'workoutPlan' in item.botResponseContent ? (
+          <View>
+            {item.botResponseContent.introMessage && (
+              <Text style={{ color: theme.text, letterSpacing: 0.5, marginBottom: 8 }}>
+                {item.botResponseContent.introMessage}
+              </Text>
+            )}
+            <WorkoutTable workoutPlan={item.botResponseContent.workoutPlan} theme={theme} />
+            {item.botResponseContent.explanationAfterTable && (
+              <Text style={{ color: theme.text, letterSpacing: 0.5, marginTop: 8 }}>
+                {item.botResponseContent.explanationAfterTable}
+              </Text>
+            )}
+            {item.botResponseContent.outroMessage && (
+              <Text style={{ color: theme.text, letterSpacing: 0.5, marginTop: 8 }}>
+                {item.botResponseContent.outroMessage}
+              </Text>
+            )}
+          </View>
+        ) : (
+          // Fallback for generic bot responses
+          renderTextWithBold(item.text, theme)
+        )
+      )}
     </View>
   );
 
@@ -235,45 +312,47 @@ export default function ChatbotScreen() {
   return (
     <KeyboardAvoidingView
       style={[styles.container, { backgroundColor: theme.background, paddingTop: insets.top }]}
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-            keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0} // Adjust as needed
-          >
-            <FlatList        ref={flatListRef}
-        data={messages}
-        renderItem={renderMessage}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.messageList}
-        onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
-      />
-
-      {isLoading && (
-        <ActivityIndicator size="large" color={theme.tint} style={styles.loadingIndicator} />
-      )}
-
-      {showActionButtons && (
-        <View style={styles.actionButtonsContainer}>
-          <CustomButton title="Go" onPress={handleGo} style={styles.actionButton} />
-          <CustomButton title="No" onPress={handleNo} style={styles.actionButton} />
-        </View>
-      )}
-
-      <View style={styles.inputContainer}>
-        <TextInput
-          style={[styles.textInput, { borderColor: theme.tabIconDefault, color: theme.text, backgroundColor: theme.textInputBackground }]}
-          placeholder="Ask your trainer for a workout (e.g., 'triceps')"
-          placeholderTextColor={theme.tabIconDefault}
-          value={inputMessage}
-          onChangeText={setInputMessage}
-          onSubmitEditing={handleSendMessage}
-          multiline
+      behavior="padding"
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : undefined} // Let KeyboardAvoidingView calculate for Android
+    >
+      <View style={{ flex: 1 }}>
+        <FlatList        ref={flatListRef}
+          data={messages}
+          renderItem={renderMessage}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={styles.messageList}
+          onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
         />
-        <CustomButton title="Send" onPress={handleSendMessage} disabled={isLoading} style={styles.sendButton} />
-      </View>
 
-      <ChatHistoryModal
-        isVisible={isChatHistoryModalVisible}
-        onClose={() => setIsChatHistoryModalVisible(false)}
-      />
+        {isLoading && (
+          <ActivityIndicator size="large" color={theme.tint} style={styles.loadingIndicator} />
+        )}
+
+        {showActionButtons && (
+          <View style={styles.actionButtonsContainer}>
+            <CustomButton title="Go" onPress={handleGo} style={styles.actionButton} />
+            <CustomButton title="No" onPress={handleNo} style={styles.actionButton} />
+          </View>
+        )}
+
+        <View style={styles.inputContainer}>
+          <TextInput
+            style={[styles.textInput, { borderColor: theme.tabIconDefault, color: theme.text, backgroundColor: theme.textInputBackground }]}
+            placeholder="Ask your trainer for a workout (e.g., 'triceps')"
+            placeholderTextColor={theme.tabIconDefault}
+            value={inputMessage}
+            onChangeText={setInputMessage}
+            onSubmitEditing={handleSendMessage}
+            multiline
+          />
+          <CustomButton title="Send" onPress={handleSendMessage} disabled={isLoading} style={styles.sendButton} />
+        </View>
+
+        <ChatHistoryModal
+          isVisible={isChatHistoryModalVisible}
+          onClose={() => setIsChatHistoryModalVisible(false)}
+        />
+      </View>
     </KeyboardAvoidingView>
   );
 }
@@ -287,10 +366,10 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   messageBubble: {
-    maxWidth: '80%',
     padding: 10,
     borderRadius: 15,
     marginBottom: 10,
+    marginHorizontal: 10, // Add horizontal padding to the bubble itself
   },
   userBubble: {
     alignSelf: 'flex-end',
@@ -333,5 +412,40 @@ const styles = StyleSheet.create({
     width: 80, // Fixed width for the send button
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  tableContainer: {
+    borderWidth: 1,
+    borderRadius: 8,
+    marginTop: 10,
+    marginBottom: 10,
+    overflow: 'hidden',
+    width: '100%', // Ensure it takes full width
+  },
+  tableHeader: {
+    flexDirection: 'row',
+    paddingVertical: 8,
+    paddingHorizontal: 0, // Remove horizontal padding from header to control spacing with cell padding
+    borderBottomWidth: 1,
+  },
+  tableHeaderText: {
+    width: '25%', // Distribute width evenly
+    fontWeight: 'bold',
+    fontSize: 14,
+    letterSpacing: 0.5,
+    textAlign: 'center', // Center align text
+    paddingHorizontal: 4, // Add padding to header text
+  },
+  tableRow: {
+    flexDirection: 'row',
+    paddingVertical: 8,
+    paddingHorizontal: 0, // Remove horizontal padding from row to control spacing with cell padding
+    borderBottomWidth: 1,
+  },
+  tableCell: {
+    width: '25%', // Distribute width evenly
+    fontSize: 14,
+    letterSpacing: 0.5,
+    textAlign: 'center', // Center align text
+    paddingHorizontal: 4, // Add padding to cell text
   },
 });

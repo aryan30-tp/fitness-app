@@ -43,6 +43,18 @@ export type WorkoutSuggestion = {
   }[];
 };
 
+export type BotResponseContent = {
+  introMessage: string;
+  workoutPlan: {
+    name: string;
+    sets: number;
+    reps: string;
+    weight?: string;
+  }[];
+  explanationAfterTable: string;
+  outroMessage: string;
+};
+
 export type ChatSession = {
   id: string;
   title: string;
@@ -54,6 +66,7 @@ export type ChatMessage = {
   chatSessionId: string;
   type: 'user' | 'bot';
   text: string;
+  botResponseContent?: BotResponseContent | { response: string }; // New field
   timestamp: string; // ISO date string
 };
 
@@ -61,4 +74,5 @@ export type Message = {
   id: string;
   type: 'user' | 'bot';
   text: string;
+  botResponseContent?: BotResponseContent | { response: string }; // New field
 };

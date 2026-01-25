@@ -5,6 +5,7 @@ import {
   ChatSession, // New Import
   ChatMessage, // New Import
   Message, // New Import
+  BotResponseContent, // New Import
 } from '@/types/models';
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
@@ -326,7 +327,7 @@ type ChatActions = {
   loadChatSessions: () => Promise<void>;
   loadMessages: (sessionId: string) => Promise<void>;
   startNewChat: (initialPrompt?: string) => Promise<void>;
-  addMessage: (type: 'user' | 'bot', text: string) => Promise<void>;
+  addMessage: (type: 'user' | 'bot', text: string, botResponseContent?: BotResponseContent | { response: string }) => Promise<void>;
   setCurrentChatSession: (sessionId: string | null) => Promise<void>;
   deleteChatSession: (sessionId: string) => Promise<void>;
   deleteAllChatHistory: () => Promise<void>; // For Reset App button
@@ -352,6 +353,7 @@ export const useChat = create<ChatState & ChatActions>()(
           id: msg.id,
           type: msg.type,
           text: msg.text,
+          botResponseContent: msg.botResponseContent, // Include structured content
         }));
         state.currentChatSessionId = sessionId;
       });
@@ -373,18 +375,19 @@ export const useChat = create<ChatState & ChatActions>()(
       }
     },
 
-    addMessage: async (type: 'user' | 'bot', text: string) => {
+    addMessage: async (type: 'user' | 'bot', text: string, botResponseContent?: BotResponseContent | { response: string }) => {
       const { currentChatSessionId } = get();
       if (!currentChatSessionId) {
         console.error("No active chat session to add message to.");
         return;
       }
-      const newMessage = await saveChatMessage(currentChatSessionId, type, text);
+      const newMessage = await saveChatMessage(currentChatSessionId, type, text, botResponseContent);
       set((state) => {
         state.messages.push({
           id: newMessage.id,
           type: newMessage.type,
           text: newMessage.text,
+          botResponseContent: newMessage.botResponseContent,
         });
       });
     },

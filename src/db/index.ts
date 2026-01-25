@@ -77,6 +77,19 @@ export const getDB = async (): Promise<SQLite.SQLiteDatabase> => {
         await newDb.execAsync(createUserProfileTableQuery);
         await newDb.execAsync(createChatSessionsTableQuery);
         await newDb.execAsync(createChatMessagesTableQuery);
+
+        // --- Database Migrations ---
+        // Check if 'bot_response_content' column exists in 'chat_messages'
+        const columns = await newDb.getAllAsync<{ name: string }>(
+          "PRAGMA table_info(chat_messages);"
+        );
+        const columnExists = columns.some(col => col.name === 'bot_response_content');
+
+        if (!columnExists) {
+          await newDb.execAsync(
+            "ALTER TABLE chat_messages ADD COLUMN bot_response_content TEXT;"
+          );
+        }
       });
 
       db = newDb;
