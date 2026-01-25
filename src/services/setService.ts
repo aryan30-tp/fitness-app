@@ -12,11 +12,17 @@ export const getSetTotalWeight = (set: ExerciseSet) => {
   return (set.weight || 0) * (set.reps || 0);
 };
 
-export const createSet = async (exerciseId: string) => {
+export const createSet = async (
+  exerciseId: string,
+  initialWeight?: number,
+  initialReps?: number
+) => {
   try {
     const newSet: ExerciseSet = {
       id: Crypto.randomUUID(),
       exerciseId,
+      weight: initialWeight,
+      reps: initialReps,
     };
 
     await saveSet(newSet);

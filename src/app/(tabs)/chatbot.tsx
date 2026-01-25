@@ -41,38 +41,79 @@ export default function ChatbotScreen() {
         throw new Error("User profile not loaded. Cannot generate workout.");
       }
 
-      const fullPrompt = `You are a fitness trainer. The user's profile is - Height: ${userProfile.height}cm, Weight: ${userProfile.weight}kg, Goal: ${userProfile.goal}.
-      Suggest 3-4 exercises for the following muscle group/request: "${prompt}". Provide recommendations for sets and reps (e.g., "3 sets of 8-12 reps", "4 sets to failure").
-      Respond ONLY in JSON format. The JSON should be an object with a single key "exercises" which is an array of exercise objects. Each exercise object MUST have "name" (string), "sets" (number), and "reps" (string).
-      If the user asks anything unrelated to fitness or workouts, or if you cannot generate a workout, respond with a JSON object like this: {"response": "I am just a trainer."}.
-      Example JSON for workout:
+      const fullPrompt = `You are a friendly and encouraging fitness trainer. The user's profile is - Height: ${userProfile.height}cm, Weight: ${userProfile.weight}kg, Goal: ${userProfile.goal}.
+      The user is asking for a workout for: "${prompt}".
+      
+      Please suggest 3-4 exercises. For each exercise, provide:
+      - Name of the exercise
+      - Recommended number of sets
+      - Recommended reps (e.g., "8-12", "to failure")
+      - Recommended weight (e.g., "50kg", "bodyweight", "light", "heavy")
+      
+      Present this as a conversational response. If you think the request is a workout suggestion, include the exercises formatted clearly within a JSON object at the end of your conversational response. The JSON object should have a single key "workout" which is an array of exercise objects. Each exercise object MUST have "name" (string), "sets" (number), "reps" (string), and "weight" (string).
+      
+      If the user asks anything unrelated to fitness or workouts, or if you cannot generate a workout suggestion, respond conversationally with "I am just a trainer for fitness and workouts. How can I help you with your fitness goals today?". Do NOT include any JSON in such cases.
+      
+      Example Conversational Response with JSON:
+      "Alright, based on your goal of ${userProfile.goal}, here's a great workout for ${prompt}!
+      
+      1. Barbell Bench Press: 3 sets of 8-12 reps (50kg)
+      2. Incline Dumbbell Press: 3 sets of 10-15 reps (20kg dumbbells)
+      3. Cable Crossover: 3 sets of 12-15 reps (moderate weight)
+      
+      Let me know if you'd like to try this one!
+      
       {
-        "exercises": [
-          { "name": "Barbell Bench Press", "sets": 3, "reps": "8-12" },
-          { "name": "Incline Dumbbell Press", "sets": 3, "reps": "10-15" },
-          { "name": "Cable Crossover", "sets": 3, "reps": "12-15" }
+        "workout": [
+          { "name": "Barbell Bench Press", "sets": 3, "reps": "8-12", "weight": "50kg" },
+          { "name": "Incline Dumbbell Press", "sets": 3, "reps": "10-15", "weight": "20kg dumbbells" },
+          { "name": "Cable Crossover", "sets": 3, "reps": "12-15", "weight": "moderate weight" }
         ]
-      }
-      Workout Request: "${prompt}"`;
+      }"
+      
+      User's request: "${prompt}"`;
 
       const geminiResponse = await generateWorkoutSuggestion(fullPrompt);
       botResponseText = geminiResponse; // Store raw response for debugging/display
 
-      // Attempt to parse JSON response
+      // Attempt to extract and parse JSON response
+      const jsonRegex = /```json\n([\s\S]*?)\n```/; // Assuming Gemini might wrap JSON in markdown code block
+      const jsonMatch = geminiResponse.match(jsonRegex);
+      
+      let conversationalText = geminiResponse; // Default to full response
+      let extractedJsonString: string | undefined;
+
+      if (jsonMatch && jsonMatch[1]) {
+        extractedJsonString = jsonMatch[1];
+        // Remove the JSON block from the conversational text for display
+        conversationalText = geminiResponse.replace(jsonMatch[0], '').trim();
+      }
+
       try {
-        const jsonResponse = JSON.parse(geminiResponse);
-        if (jsonResponse.response) { // If it's a "I am just a trainer" response
-          botResponseText = jsonResponse.response;
-        } else if (jsonResponse.exercises && Array.isArray(jsonResponse.exercises)) {
-          parsedWorkout = jsonResponse as WorkoutSuggestion;
-          // Format the workout suggestion for display
-          botResponseText = "Here's a workout suggestion:\n" +
-            parsedWorkout.exercises.map(e => `- ${e.name}: ${e.sets} sets of ${e.reps}`).join('\n');
+        if (extractedJsonString) {
+          const jsonResponse = JSON.parse(extractedJsonString);
+          if (jsonResponse.response) { // If it's a "I am just a trainer" response
+            botResponseText = jsonResponse.response;
+            setShowActionButtons(false); // Ensure buttons are hidden for non-workout responses
+          } else if (jsonResponse.workout && Array.isArray(jsonResponse.workout)) { // Changed from 'exercises' to 'workout' key
+            parsedWorkout = { exercises: jsonResponse.workout } as WorkoutSuggestion;
+            botResponseText = conversationalText; // Display only the conversational part
+            setShowActionButtons(true); // Show buttons only if a valid workout is parsed
+          } else {
+              // If JSON is there but not recognized, display full conversational text
+              botResponseText = conversationalText;
+              setShowActionButtons(false);
+          }
+        } else {
+            // No JSON found, display full response as conversational
+            botResponseText = conversationalText;
+            setShowActionButtons(false);
         }
       } catch (jsonError) {
-        console.warn("Could not parse Gemini response as JSON:", geminiResponse);
-        // If JSON parsing fails, use raw response or generic error
-        botResponseText = geminiResponse;
+        console.warn("Could not parse extracted JSON. Displaying full response as conversational:", geminiResponse);
+        // If JSON parsing fails, use full response as bot's text
+        botResponseText = conversationalText; // Use conversational part if extracted, else full geminiResponse
+        setShowActionButtons(false);
       }
       
       setMessages((prevMessages) => [

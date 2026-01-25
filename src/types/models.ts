@@ -39,5 +39,6 @@ export type WorkoutSuggestion = {
     name: string;
     sets: number;
     reps: string; // "8-12" or "to failure"
+    weight?: string; // e.g., "50kg", "bodyweight", "light"
   }[];
 };

@@ -85,7 +85,15 @@ export const useWorkouts = create<State & Actions>()(
         const newExercise = await createExercise(suggestedExercise.name, workout.id);
         let sets: ExerciseSet[] = [];
         for (let i = 0; i < suggestedExercise.sets; i++) {
-          const newSet = await createSet(newExercise.id);
+          // Pass initialWeight and initialReps (from suggestedExercise, reps remains empty per request)
+          const newSet = await createSet(
+            newExercise.id,
+            // Convert weight to number only if it's a valid number string, otherwise undefined
+            (suggestedExercise.weight && !isNaN(parseFloat(suggestedExercise.weight)))
+              ? parseFloat(suggestedExercise.weight)
+              : undefined,
+            undefined // Leave reps empty for user to fill
+          );
           sets.push(newSet);
         }
         exercisesWithSets.push({ ...newExercise, sets: sets });
