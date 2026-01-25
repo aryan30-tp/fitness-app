@@ -1,38 +1,77 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useLayoutEffect, useEffect } from 'react'; // Add useLayoutEffect
 import { View, Text, TextInput, FlatList, ActivityIndicator, StyleSheet, KeyboardAvoidingView, Platform, Alert } from 'react-native';
 import CustomButton from '@/components/general/CustomButton';
 import Colors from '@/constants/Colors';
 import { useColorScheme } from 'react-native';
-import { useProfile, useWorkouts } from '@/store'; // Assuming useWorkouts for starting workout
+import { useSafeAreaInsets } from 'react-native-safe-area-context'; // New import
+import { useProfile, useWorkouts, useChat } from '@/store'; // Add useChat
 import { generateWorkoutSuggestion } from '@/services/geminiService';
 import { router } from 'expo-router';
-
-import { WorkoutSuggestion } from '@/types/models'; // This should be the only import
-
-type Message = {
-  id: string;
-  type: 'user' | 'bot';
-  text: string;
-};
+import { useNavigation } from '@react-navigation/native'; // New Import
+import { WorkoutSuggestion, Message } from '@/types/models'; // This should be the only import
+import { ChatHistoryModal } from '@/components/chatbot/ChatHistoryModal';
+import { NewChatButton } from '@/components/chatbot/NewChatButton'; // New Import
+import { ChatHistoryButton } from '@/components/chatbot/ChatHistoryButton'; // New Import
 
 export default function ChatbotScreen() {
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme ?? 'light'];
 
   const { userProfile } = useProfile();
-  const startWorkout = useWorkouts((state) => state.startWorkout);
-  const startWorkoutWithExercises = useWorkouts((state) => state.startWorkoutWithExercises); // Add this
+  const startWorkoutWithExercises = useWorkouts((state) => state.startWorkoutWithExercises);
 
-  const [messages, setMessages] = useState<Message[]>([]);
+  const {
+    chatSessions,
+    currentChatSessionId,
+    messages,
+    loadChatSessions,
+    loadMessages,
+    startNewChat,
+    addMessage,
+    setCurrentChatSession,
+  } = useChat();
+
   const [inputMessage, setInputMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [workoutSuggestion, setWorkoutSuggestion] = useState<WorkoutSuggestion | null>(null); // To store parsed suggestion
-  const [showActionButtons, setShowActionButtons] = useState(false); // To show Go/No buttons
+  const [workoutSuggestion, setWorkoutSuggestion] = useState<WorkoutSuggestion | null>(null);
+  const [showActionButtons, setShowActionButtons] = useState(false);
+  const [isChatHistoryModalVisible, setIsChatHistoryModalVisible] = useState(false); // For chat history modal
+
+  const navigation = useNavigation(); // Import useNavigation
+
+  // Use navigation.setOptions to pass a function to the headerRight
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <View style={{ flexDirection: 'row' }}>
+          <NewChatButton />
+          <ChatHistoryButton onPress={() => setIsChatHistoryModalVisible(true)} />
+        </View>
+      ),
+    });
+  }, [navigation, setIsChatHistoryModalVisible]); // Add navigation to dependencies
+
+  useEffect(() => {
+    loadChatSessions();
+  }, [loadChatSessions]);
+
+  useEffect(() => {
+    // If no session is active, start a new one
+    if (!currentChatSessionId && chatSessions.length === 0) {
+      startNewChat();
+    } else if (!currentChatSessionId && chatSessions.length > 0) {
+      // If sessions exist but none is current, load the most recent one
+      setCurrentChatSession(chatSessions[0].id);
+    }
+  }, [currentChatSessionId, chatSessions.length, startNewChat, setCurrentChatSession]);
 
   const flatListRef = useRef<FlatList>(null);
 
   const sendMessageToGemini = async (prompt: string) => {
     setIsLoading(true);
+    // Add user message to current session immediately
+    await addMessage('user', prompt); // Save user message to DB
+    
     let botResponseText = "I apologize, but I'm having trouble generating a workout suggestion right now. Please try again later.";
     let parsedWorkout: WorkoutSuggestion | null = null;
 
@@ -115,11 +154,7 @@ export default function ChatbotScreen() {
         botResponseText = conversationalText; // Use conversational part if extracted, else full geminiResponse
         setShowActionButtons(false);
       }
-      
-      setMessages((prevMessages) => [
-        ...prevMessages,
-        { id: Date.now().toString() + 'bot', type: 'bot', text: botResponseText },
-      ]);
+      await addMessage('bot', botResponseText); // Save bot message to DB
       
       if (parsedWorkout) {
         setWorkoutSuggestion(parsedWorkout);
@@ -135,10 +170,7 @@ export default function ChatbotScreen() {
       } else {
         botResponseText = "I apologize, but I'm having trouble generating a workout suggestion right now. Please try again later.";
       }
-      setMessages((prevMessages) => [
-        ...prevMessages,
-        { id: Date.now().toString() + 'bot', type: 'bot', text: botResponseText },
-      ]);
+      await addMessage('bot', botResponseText); // Save error message to DB
       Alert.alert('Error', botResponseText);
     } finally {
       setIsLoading(false);
@@ -154,12 +186,6 @@ export default function ChatbotScreen() {
       return;
     }
 
-    const newUserMessage: Message = {
-      id: Date.now().toString() + 'user',
-      type: 'user',
-      text: inputMessage.trim(),
-    };
-    setMessages((prevMessages) => [...prevMessages, newUserMessage]);
     sendMessageToGemini(inputMessage.trim());
     setInputMessage('');
     setShowActionButtons(false); // Hide action buttons on new message
@@ -175,7 +201,7 @@ export default function ChatbotScreen() {
       await startWorkoutWithExercises(workoutSuggestion); // Use the new action
       router.push('/workout/current');
       // Clear chat after starting workout
-      setMessages([]);
+      await setCurrentChatSession(null); // Clear messages by setting current session to null
       setWorkoutSuggestion(null);
       setShowActionButtons(false);
     } catch (e) {
@@ -184,14 +210,11 @@ export default function ChatbotScreen() {
     }
   };
 
-  const handleNo = () => {
+  const handleNo = async () => { // Marked as async
     setWorkoutSuggestion(null);
     setShowActionButtons(false);
     // Optionally, add a friendly bot response
-    setMessages((prevMessages) => [
-      ...prevMessages,
-      { id: Date.now().toString() + 'bot-no', type: 'bot', text: "No worries! Let me know if you need another suggestion." },
-    ]);
+    await addMessage('bot', "No worries! Let me know if you need another suggestion.");
   };
 
 
@@ -207,14 +230,15 @@ export default function ChatbotScreen() {
     </View>
   );
 
+  const insets = useSafeAreaInsets(); // Get safe area insets
+
   return (
     <KeyboardAvoidingView
-      style={[styles.container, { backgroundColor: theme.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0} // Adjust as needed
-    >
-      <FlatList
-        ref={flatListRef}
+      style={[styles.container, { backgroundColor: theme.background, paddingTop: insets.top }]}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0} // Adjust as needed
+          >
+            <FlatList        ref={flatListRef}
         data={messages}
         renderItem={renderMessage}
         keyExtractor={(item) => item.id}
@@ -245,6 +269,11 @@ export default function ChatbotScreen() {
         />
         <CustomButton title="Send" onPress={handleSendMessage} disabled={isLoading} style={styles.sendButton} />
       </View>
+
+      <ChatHistoryModal
+        isVisible={isChatHistoryModalVisible}
+        onClose={() => setIsChatHistoryModalVisible(false)}
+      />
     </KeyboardAvoidingView>
   );
 }

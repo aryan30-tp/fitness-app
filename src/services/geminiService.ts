@@ -1,7 +1,7 @@
 import { GoogleGenerativeAI, HarmBlockThreshold, HarmCategory } from '@google/generative-ai';
 import { GoogleGenAI } from '@google/genai';
 
-const API_KEY = 'AIzaSyDWyYiJNQSvrAO6dn3V8Rh-zhl7l7w26BU'; // Use environment variables!
+const API_KEY = 'AIzaSyBrQB4VFoLGnAvvRPECem2eYBJN9KUCOXw'; // Use environment variables!
 const genAI = new GoogleGenerativeAI(API_KEY);
 
 // Use gemini-2.5-flash for faster, cheaper, and more reliable workout tips

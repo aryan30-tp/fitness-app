@@ -1,5 +1,5 @@
 import { Stack, router } from 'expo-router'; // Add router
-import { useColorScheme } from 'react-native';
+import { useColorScheme, Platform } from 'react-native';
 import {
   ThemeProvider,
   DefaultTheme,
@@ -7,6 +7,9 @@ import {
 } from '@react-navigation/native';
 import Colors from '@/constants/Colors';
 import * as SplashScreen from 'expo-splash-screen';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
+import * as SystemUI from 'expo-system-ui';
 
 import { useDrizzleStudio } from 'expo-drizzle-studio-plugin';
 import * as SQLite from 'expo-sqlite';
@@ -26,6 +29,7 @@ export default function RootLayout() {
   const systemColorScheme = useColorScheme();
   const themePreference = useProfile((state) => state.themePreference);
   const colorScheme = themePreference === 'system' ? systemColorScheme : themePreference;
+  const theme = Colors[colorScheme ?? 'light'];
 
   const [syncDb, setSyncDb] = useState<SQLite.SQLiteDatabase | null>(null);
 
@@ -67,20 +71,30 @@ export default function RootLayout() {
     }
   }, [initialLoadComplete, userProfile]);
 
+  useEffect(() => {
+    if (Platform.OS === 'android') {
+      const navBarColor = colorScheme === 'dark' ? Colors.dark.background : Colors.light.background;
+      SystemUI.setBackgroundColorAsync(navBarColor);
+    }
+  }, [colorScheme]);
+
   if (!appIsReady) {
     return null; // Or a custom loading component
   }
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
-      <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-        <Stack>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: theme.background }}>
+      <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+          <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+            <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
+            <Stack>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="workout/current" options={{ title: 'Workout' }} />
           <Stack.Screen name="workout/[id]" options={{ title: 'Workout' }} />
           <Stack.Screen name="onboarding" options={{ headerShown: false }} /> 
-        </Stack>
-      </ThemeProvider>
-    </GestureHandlerRootView>
-  );
-}
+                    </Stack>
+                  </ThemeProvider>
+                </SafeAreaView>
+                </GestureHandlerRootView>
+              );
+            }

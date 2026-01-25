@@ -38,6 +38,23 @@ const createUserProfileTableQuery = `
     goal TEXT
   );`;
 
+const createChatSessionsTableQuery = `
+  CREATE TABLE IF NOT EXISTS chat_sessions (
+    id TEXT PRIMARY KEY,
+    title TEXT,
+    created_at TEXT
+  );`;
+
+const createChatMessagesTableQuery = `
+  CREATE TABLE IF NOT EXISTS chat_messages (
+    id TEXT PRIMARY KEY,
+    chat_session_id TEXT,
+    type TEXT, -- 'user' or 'bot'
+    text TEXT,
+    timestamp TEXT,
+    FOREIGN KEY (chat_session_id) REFERENCES chat_sessions (id) ON DELETE CASCADE
+  );`;
+
 export const getDB = async (): Promise<SQLite.SQLiteDatabase> => {
   if (db) {
     return db;
@@ -58,6 +75,8 @@ export const getDB = async (): Promise<SQLite.SQLiteDatabase> => {
         await newDb.execAsync(createExercisesTableQuery);
         await newDb.execAsync(createSetsTableQuery);
         await newDb.execAsync(createUserProfileTableQuery);
+        await newDb.execAsync(createChatSessionsTableQuery);
+        await newDb.execAsync(createChatMessagesTableQuery);
       });
 
       db = newDb;

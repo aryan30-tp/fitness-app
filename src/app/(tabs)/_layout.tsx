@@ -1,9 +1,9 @@
-import { Tabs } from 'expo-router';
 import React from 'react';
-import { Platform } from 'react-native';
+import { Platform, View } from 'react-native'; // Import View
 import { TabBarIcon } from '@/components/navigation/TabBarIcon';
 import Colors from '@/constants/Colors';
 import { useColorScheme } from 'react-native';
+import { Tabs } from 'expo-router';
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
@@ -30,6 +30,8 @@ export default function TabLayout() {
           tabBarIcon: ({ color, focused }) => (
             <TabBarIcon name={focused ? 'chatbubbles' : 'chatbubbles-outline'} color={color} />
           ),
+          headerShown: true, // Make header visible for this screen
+          // headerRight will be set dynamically by the ChatbotScreen component
         }}
       />
       <Tabs.Screen

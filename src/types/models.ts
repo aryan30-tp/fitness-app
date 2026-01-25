@@ -39,6 +39,26 @@ export type WorkoutSuggestion = {
     name: string;
     sets: number;
     reps: string; // "8-12" or "to failure"
-    weight?: string; // e.g., "50kg", "bodyweight", "light"
+    weight?: string; // e.g., "50kg", "bodyweight", "light", "heavy"
   }[];
+};
+
+export type ChatSession = {
+  id: string;
+  title: string;
+  createdAt: string; // ISO date string
+};
+
+export type ChatMessage = {
+  id: string;
+  chatSessionId: string;
+  type: 'user' | 'bot';
+  text: string;
+  timestamp: string; // ISO date string
+};
+
+export type Message = {
+  id: string;
+  type: 'user' | 'bot';
+  text: string;
 };

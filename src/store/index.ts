@@ -2,9 +2,22 @@ import {
   ExerciseSet,
   ExerciseWithSets,
   WorkoutWithExercises,
+  ChatSession, // New Import
+  ChatMessage, // New Import
+  Message, // New Import
 } from '@/types/models';
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
+
+import {
+  createChatSession, // New Import
+  saveChatMessage, // New Import
+  getChatMessages, // New Import
+  getAllChatSessions, // New Import
+  deleteChatSession as deleteChatSessionDB, // New Import, renamed to avoid conflict
+  deleteAllChatHistory as deleteAllChatHistoryDB, // New Import, renamed to avoid conflict
+} from '@/db/chat'; // New Import
+import dayjs from 'dayjs'; // New Import
 
 import {
   finishWorkout as finishWorkoutService,
@@ -297,6 +310,112 @@ export const useProfile = create<ProfileState & ProfileActions>()(
     setThemePreference: (preference) => {
       set((state) => {
         state.themePreference = preference;
+      });
+    },
+  }))
+);
+
+// New Chat Store
+type ChatState = {
+  chatSessions: ChatSession[];
+  currentChatSessionId: string | null;
+  messages: Message[];
+};
+
+type ChatActions = {
+  loadChatSessions: () => Promise<void>;
+  loadMessages: (sessionId: string) => Promise<void>;
+  startNewChat: (initialPrompt?: string) => Promise<void>;
+  addMessage: (type: 'user' | 'bot', text: string) => Promise<void>;
+  setCurrentChatSession: (sessionId: string | null) => Promise<void>;
+  deleteChatSession: (sessionId: string) => Promise<void>;
+  deleteAllChatHistory: () => Promise<void>; // For Reset App button
+};
+
+export const useChat = create<ChatState & ChatActions>()(
+  immer((set, get) => ({
+    chatSessions: [],
+    currentChatSessionId: null,
+    messages: [],
+
+    loadChatSessions: async () => {
+      const sessions = await getAllChatSessions();
+      set((state) => {
+        state.chatSessions = sessions;
+      });
+    },
+
+    loadMessages: async (sessionId: string) => {
+      const messages = await getChatMessages(sessionId);
+      set((state) => {
+        state.messages = messages.map(msg => ({
+          id: msg.id,
+          type: msg.type,
+          text: msg.text,
+        }));
+        state.currentChatSessionId = sessionId;
+      });
+    },
+
+    startNewChat: async (initialPrompt?: string) => {
+      const newSessionTitle = dayjs().format('YYYY-MM-DD HH:mm'); // Example title
+      const newSession = await createChatSession(newSessionTitle);
+      
+      set((state) => {
+        state.chatSessions.unshift(newSession); // Add to top
+        state.currentChatSessionId = newSession.id;
+        state.messages = [];
+      });
+
+      if (initialPrompt) {
+        // Automatically add the initial prompt as a user message
+        await get().addMessage('user', initialPrompt);
+      }
+    },
+
+    addMessage: async (type: 'user' | 'bot', text: string) => {
+      const { currentChatSessionId } = get();
+      if (!currentChatSessionId) {
+        console.error("No active chat session to add message to.");
+        return;
+      }
+      const newMessage = await saveChatMessage(currentChatSessionId, type, text);
+      set((state) => {
+        state.messages.push({
+          id: newMessage.id,
+          type: newMessage.type,
+          text: newMessage.text,
+        });
+      });
+    },
+
+    setCurrentChatSession: async (sessionId: string | null) => {
+      set((state) => {
+        state.currentChatSessionId = sessionId;
+        state.messages = []; // Clear messages when switching sessions
+      });
+      if (sessionId) {
+        await get().loadMessages(sessionId);
+      }
+    },
+
+    deleteChatSession: async (sessionId: string) => {
+      await deleteChatSessionDB(sessionId); // Assuming deleteChatSessionDB is from src/db/chat.ts
+      set((state) => {
+        state.chatSessions = state.chatSessions.filter(s => s.id !== sessionId);
+        if (state.currentChatSessionId === sessionId) {
+          state.currentChatSessionId = null;
+          state.messages = [];
+        }
+      });
+    },
+
+    deleteAllChatHistory: async () => {
+      await deleteAllChatHistoryDB();
+      set((state) => {
+        state.chatSessions = [];
+        state.currentChatSessionId = null;
+        state.messages = [];
       });
     },
   }))

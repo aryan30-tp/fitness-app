@@ -17,3 +17,17 @@ export type DbExerciseSet = {
   weight?: number;
   one_rm?: number;
 };
+
+export type DbChatSession = {
+  id: string;
+  title: string;
+  created_at: string;
+};
+
+export type DbChatMessage = {
+  id: string;
+  chat_session_id: string;
+  type: string; // 'user' or 'bot'
+  text: string;
+  timestamp: string;
+};
