@@ -30,6 +30,14 @@ export const createSetsTableQuery = `
     FOREIGN KEY (exercise_id) REFERENCES exercises (id)
   );`;
 
+const createUserProfileTableQuery = `
+  CREATE TABLE IF NOT EXISTS user_profile (
+    id TEXT PRIMARY KEY DEFAULT 'user',
+    height REAL,
+    weight REAL,
+    goal TEXT
+  );`;
+
 export const getDB = async (): Promise<SQLite.SQLiteDatabase> => {
   if (db) {
     return db;
@@ -49,6 +57,7 @@ export const getDB = async (): Promise<SQLite.SQLiteDatabase> => {
         await newDb.execAsync(createWorkoutsTableQuery);
         await newDb.execAsync(createExercisesTableQuery);
         await newDb.execAsync(createSetsTableQuery);
+        await newDb.execAsync(createUserProfileTableQuery);
       });
 
       db = newDb;

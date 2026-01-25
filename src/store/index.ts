@@ -17,6 +17,11 @@ import { createExercise } from '@/services/exerciseService';
 import { createSet, updateSet } from '@/services/setService';
 import { deleteSet } from '@/db/sets';
 
+// Add new imports at the top
+import { getUserProfile, saveUserProfile as saveUserProfileDB, deleteUserProfile as deleteUserProfileDB } from '@/db/profile';
+import { UserProfile, WorkoutSuggestion } from '@/types/models';
+
+
 type State = {
   currentWorkout: WorkoutWithExercises | null;
   workouts: WorkoutWithExercises[];
@@ -28,6 +33,7 @@ type Actions = {
   loadWorkouts: () => Promise<void>;
 
   startWorkout: () => Promise<void>;
+  startWorkoutWithExercises: (workoutSuggestion: WorkoutSuggestion) => Promise<void>; // New action
   finishWorkout: () => Promise<void>;
 
   addExercise: (name: string) => Promise<void>;
@@ -70,6 +76,28 @@ export const useWorkouts = create<State & Actions>()(
         state.currentWorkout = workout;
       });
     },
+
+    startWorkoutWithExercises: async (workoutSuggestion: WorkoutSuggestion) => {
+      const workout = await newWorkout(); // Create the main workout
+      let exercisesWithSets: ExerciseWithSets[] = [];
+
+      for (const suggestedExercise of workoutSuggestion.exercises) {
+        const newExercise = await createExercise(suggestedExercise.name, workout.id);
+        let sets: ExerciseSet[] = [];
+        for (let i = 0; i < suggestedExercise.sets; i++) {
+          const newSet = await createSet(newExercise.id);
+          sets.push(newSet);
+        }
+        exercisesWithSets.push({ ...newExercise, sets: sets });
+      }
+
+      set((state) => {
+        state.currentWorkout = {
+          ...workout,
+          exercises: exercisesWithSets,
+        };
+      });
+    }, // End of new action
 
     finishWorkout: async () => {
       const { currentWorkout } = get();
@@ -216,4 +244,52 @@ export const useWorkouts = create<State & Actions>()(
       });
     },
   })),
+);
+
+
+// Define the new store for UserProfile
+type ProfileState = {
+  userProfile: UserProfile | null;
+  themePreference: 'light' | 'dark' | 'system';
+};
+
+type ProfileActions = {
+  loadUserProfile: () => Promise<void>;
+  saveUserProfile: (profile: UserProfile) => Promise<void>;
+  deleteUserProfile: () => Promise<void>;
+  setThemePreference: (preference: 'light' | 'dark' | 'system') => void;
+};
+
+export const useProfile = create<ProfileState & ProfileActions>()(
+  immer((set) => ({
+    userProfile: null,
+    themePreference: 'system', // Default to system theme
+
+    loadUserProfile: async () => {
+      const profile = await getUserProfile();
+      set((state) => {
+        state.userProfile = profile;
+      });
+    },
+
+    saveUserProfile: async (profile) => {
+      await saveUserProfileDB(profile);
+      set((state) => {
+        state.userProfile = profile;
+      });
+    },
+
+    deleteUserProfile: async () => {
+      await deleteUserProfileDB();
+      set((state) => {
+        state.userProfile = null;
+      });
+    },
+
+    setThemePreference: (preference) => {
+      set((state) => {
+        state.themePreference = preference;
+      });
+    },
+  }))
 );

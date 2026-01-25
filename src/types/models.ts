@@ -26,3 +26,18 @@ export type WorkoutWithExercises = Workout & {
 export type ExerciseWithSets = Exercise & {
   sets: ExerciseSet[];
 };
+
+export type UserProfile = {
+  id?: string; // Will default to 'user'
+  height: number;
+  weight: number;
+  goal: 'cutting' | 'bulking';
+};
+
+export type WorkoutSuggestion = {
+  exercises: {
+    name: string;
+    sets: number;
+    reps: string; // "8-12" or "to failure"
+  }[];
+};
