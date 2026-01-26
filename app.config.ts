@@ -53,9 +53,6 @@ const config: ExpoConfig = {
   runtimeVersion: {
     policy: 'sdkVersion',
   },
-  cli: {
-    appVersionSource: 'local',
-  },
 };
 
 export default config;
