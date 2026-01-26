@@ -7,7 +7,6 @@ const config: ExpoConfig = {
   scheme: 'notjustfit',
   version: '1.0.0',
   orientation: 'portrait',
-  runtimeVersion: '1.0.0',
   icon: './assets/image1.png',
   userInterfaceStyle: 'automatic',
   splash: {
