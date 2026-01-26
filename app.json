@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "Fitness",
-    "slug": "Fitness",
+    "name": "FitYou",
+    "slug": "FitYou",
     "scheme": "notJustFit",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/image1.png",
     "userInterfaceStyle": "automatic",
     "splash": {
       "image": "./assets/splash.png",
@@ -17,7 +17,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
+        "foregroundImage": "./assets/image1.png",
         "backgroundColor": "#ffffff"
       },
       "package": "com.anonymous.Fitness"
@@ -27,6 +27,13 @@
     },
     "plugins": [
       "expo-router"
-    ]
+    ],
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "8a567708-adfc-44b1-afe0-ef7fb66f6412"
+      }
+    },
+    "owner": "aryan_agrawal"
   }
 }
