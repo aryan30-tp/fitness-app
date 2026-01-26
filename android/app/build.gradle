@@ -181,5 +181,3 @@ dependencies {
     }
 }
 
-// Apply EAS Build configuration
-apply from: "./eas-build.gradle"
