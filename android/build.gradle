@@ -12,6 +12,14 @@ buildscript {
   }
 }
 
+ext {
+  compileSdkVersion = 35
+  targetSdkVersion = 35
+  minSdkVersion = 24
+  buildToolsVersion = "35.0.0"
+  ndkVersion = "27.0.11902837"
+}
+
 allprojects {
   repositories {
     google()
