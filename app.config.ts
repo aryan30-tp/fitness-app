@@ -7,6 +7,7 @@ const config: ExpoConfig = {
   scheme: 'notjustfit',
   version: '1.0.0',
   orientation: 'portrait',
+  runtimeVersion: '1.0.0',
   icon: './assets/image1.png',
   userInterfaceStyle: 'automatic',
   splash: {
@@ -45,13 +46,16 @@ const config: ExpoConfig = {
       origin: false,
     },
     eas: {
-      projectId: '8a567708-adfc-44b1-afe0-ef7fb66f6412',
+      projectId: 'f0e0954f-c498-496f-9afd-136241ac7550',
     },
     geminiApiKey: process.env.GEMINI_API_KEY || '',
   },
-  owner: 'aryan_agrawal',
+  owner: 'aryan30-tp',
   runtimeVersion: {
     policy: 'sdkVersion',
+  },
+  cli: {
+    appVersionSource: 'local',
   },
 };
 
