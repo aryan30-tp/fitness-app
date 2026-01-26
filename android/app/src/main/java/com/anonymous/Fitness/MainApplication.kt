@@ -1,4 +1,4 @@
-package com.anonymous.Fitness
+package com.anonymous.fitness
 
 import android.app.Application
 import android.content.res.Configuration

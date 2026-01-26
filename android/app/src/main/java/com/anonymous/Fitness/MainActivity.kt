@@ -1,4 +1,4 @@
-package com.anonymous.Fitness
+package com.anonymous.fitness
 import expo.modules.splashscreen.SplashScreenManager
 
 import android.os.Build
