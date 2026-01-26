@@ -1,11 +1,11 @@
 import { useState, useEffect } from 'react';
-import { View, Text, TextInput, StyleSheet, Switch, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, TextInput, StyleSheet, Switch, ScrollView, TouchableOpacity, KeyboardAvoidingView, Platform } from 'react-native';
 import CustomButton from '@/components/general/CustomButton';
 import { CustomAlert } from '@/components/general/CustomAlert';
 import { Picker } from '@react-native-picker/picker';
 import Colors from '@/constants/Colors';
 import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
-import { useProfile, useWorkouts } from '@/store';
+import { useProfile, useWorkouts, useChat } from '@/store';
 import { deleteWorkout as deleteWorkoutService } from '@/services/workoutService';
 import { getDB } from '@/db';
 import { Ionicons } from '@expo/vector-icons';
@@ -26,6 +26,8 @@ export default function SettingsScreen() {
   const currentWorkout = useWorkouts((state) => state.currentWorkout);
   const loadWorkouts = useWorkouts((state) => state.loadWorkouts);
 
+  const deleteAllChatHistory = useChat((state) => state.deleteAllChatHistory);
+
   const [height, setHeight] = useState(userProfile?.height?.toString() || '');
   const [weight, setWeight] = useState(userProfile?.weight?.toString() || '');
   const [goal, setGoal] = useState<'cutting' | 'bulking'>(userProfile?.goal || 'cutting');
@@ -36,6 +38,7 @@ export default function SettingsScreen() {
   const [alertMessage, setAlertMessage] = useState('');
   const [alertType, setAlertType] = useState<'info' | 'success' | 'error' | 'confirm'>('info');
   const [confirmAction, setConfirmAction] = useState<() => void>(() => () => {});
+  const [refreshKey, setRefreshKey] = useState(0);
 
 
   useEffect(() => {
@@ -96,10 +99,13 @@ export default function SettingsScreen() {
         await db.runAsync('DELETE FROM workouts');
         await db.runAsync('DELETE FROM exercises');
         await db.runAsync('DELETE FROM sets');
+        await db.runAsync('DELETE FROM weight_history');
 
         await deleteUserProfile();
+        await deleteAllChatHistory();
         useWorkouts.setState({ currentWorkout: null, workouts: [] });
         await loadWorkouts();
+        setRefreshKey(prev => prev + 1);
 
         setAlertTitle('Reset complete');
         setAlertMessage('App data cleared. Please restart for full effect.');
@@ -117,7 +123,17 @@ export default function SettingsScreen() {
   };
 
   return (
-    <ScrollView style={[styles.container, { backgroundColor: theme.background }]} showsVerticalScrollIndicator={false}>
+    <KeyboardAvoidingView 
+      style={{ flex: 1 }}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+    >
+      <ScrollView 
+        style={[styles.container, { backgroundColor: theme.background }]} 
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentInsetAdjustmentBehavior="automatic"
+      >
       <CustomAlert
         visible={alertVisible}
         title={alertTitle}
@@ -161,7 +177,7 @@ export default function SettingsScreen() {
         </TouchableOpacity>
         {showBMIChart && (
           <Animated.View entering={FadeIn.duration(500)} style={styles.chartContainer}>
-            <BMIProgressChart />
+            <BMIProgressChart key={refreshKey} />
           </Animated.View>
         )}
       </Animated.View>
@@ -227,7 +243,8 @@ export default function SettingsScreen() {
       <Animated.View entering={SlideInDown.delay(300).duration(600)} style={styles.section}>
         <CustomButton title="Reset App" onPress={handleResetApp} />
       </Animated.View>
-    </ScrollView>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 

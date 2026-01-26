@@ -1,7 +1,13 @@
 import { GoogleGenerativeAI, HarmBlockThreshold, HarmCategory } from '@google/generative-ai';
 import { GoogleGenAI } from '@google/genai';
+import Constants from 'expo-constants';
 
-const API_KEY = 'AIzaSyBrQB4VFoLGnAvvRPECem2eYBJN9KUCOXw'; // Use environment variables!
+const API_KEY = Constants.expoConfig?.extra?.geminiApiKey || process.env.GEMINI_API_KEY;
+
+if (!API_KEY) {
+  throw new Error('GEMINI_API_KEY is not configured. Please add it to your .env file.');
+}
+
 const genAI = new GoogleGenerativeAI(API_KEY);
 
 // Use gemini-2.5-flash for faster, cheaper, and more reliable workout tips
