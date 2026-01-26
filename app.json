@@ -2,7 +2,7 @@
   "expo": {
     "name": "FitYou",
     "slug": "FitYou",
-    "scheme": "notJustFit",
+    "scheme": "notjustfit",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/image1.png",
@@ -26,7 +26,8 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-router"
+      "expo-router",
+      "expo-font"
     ],
     "extra": {
       "router": {},

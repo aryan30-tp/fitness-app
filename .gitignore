@@ -1,9 +1,7 @@
-echo "node_modules/" > .gitignore
-echo ".expo/" >> .gitignore
-echo "dist/" >> .gitignore
-echo ".vscode/" >> .gitignore
 node_modules/
 .expo/
 android/
 ios/
+dist/
+.vscode/
 *.lock
