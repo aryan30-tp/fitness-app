@@ -2,10 +2,15 @@ import { GoogleGenerativeAI, HarmBlockThreshold, HarmCategory } from '@google/ge
 import { GoogleGenAI } from '@google/genai';
 import Constants from 'expo-constants';
 
-const API_KEY = Constants.expoConfig?.extra?.geminiApiKey || process.env.GEMINI_API_KEY;
+// Get API key from app config (set via EAS Build secrets)
+const API_KEY = Constants.expoConfig?.extra?.geminiApiKey;
 
 if (!API_KEY) {
-  throw new Error('GEMINI_API_KEY is not configured. Please add it to your .env file.');
+  throw new Error(
+    'GEMINI_API_KEY is not configured. ' +
+    'Please set it in EAS Build via secrets or in app.config.ts under extra.geminiApiKey. ' +
+    'Do not use .env for sensitive API keys as they will be embedded in the APK.'
+  );
 }
 
 const genAI = new GoogleGenerativeAI(API_KEY);

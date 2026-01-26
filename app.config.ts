@@ -15,7 +15,9 @@ const config: ExpoConfig = {
     eas: {
       projectId: 'f0e0954f-c498-496f-9afd-136241ac7550',
     },
-    geminiApiKey: process.env.GEMINI_API_KEY || '',
+    // SECURITY: geminiApiKey is set via EAS Build secrets (CI_GEMINI_API_KEY)
+    // Never embed API keys in .env or source code. Use EAS Build variables instead.
+    geminiApiKey: process.env.CI_GEMINI_API_KEY || '',
   },
   owner: 'aryan30-tp',
   runtimeVersion: {
