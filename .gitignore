@@ -1,10 +1,12 @@
 node_modules/
 .expo/
-android/
-ios/
 dist/
 .vscode/
 *.lock
 .env
 .env.local
 .env.*.local
+android/build/
+android/.gradle/
+ios/Pods/
+ios/Podfile.lock

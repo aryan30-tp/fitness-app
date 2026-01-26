@@ -5,6 +5,7 @@ import {
   StyleProp,
   ViewStyle,
   Pressable,
+  ColorValue,
 } from 'react-native';
 import { Text, useThemeColor } from '@/components/general/Themed';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -26,7 +27,7 @@ const CustomButton = forwardRef<View, CustomButton>(
     const tint = color || useThemeColor({}, 'tint');
     const colorScheme = usePreferredColorScheme();
 
-    const getGradientColors = () => {
+    const getGradientColors = (): [ColorValue, ColorValue] => {
       if (colorScheme === 'dark') {
         return [tint, '#FF8C42']; // Orange gradient for dark theme
       }
