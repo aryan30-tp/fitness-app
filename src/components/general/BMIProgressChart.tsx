@@ -89,7 +89,12 @@ export function BMIProgressChart() {
   const bmiValues = history.map(h => h.bmi);
   const minBMI = Math.min(...bmiValues);
   const maxBMI = Math.max(...bmiValues);
-  const bmiRange = Math.max(maxBMI - minBMI, 1);
+  
+  // Add 10% padding to top and bottom for better visualization
+  const padding = Math.max((maxBMI - minBMI) * 0.1, 1);
+  const chartMinBMI = minBMI - padding;
+  const chartMaxBMI = maxBMI + padding;
+  const bmiRange = chartMaxBMI - chartMinBMI;
 
   // BMI categories
   const getBMICategory = (bmi: number) => {
@@ -157,9 +162,9 @@ export function BMIProgressChart() {
 
             {/* Y-axis */}
             <View style={styles.yAxis}>
-              <Text style={[styles.yAxisLabel, { color: theme.text }]}>{maxBMI.toFixed(1)}</Text>
-              <Text style={[styles.yAxisLabel, { color: theme.text }]}>{((minBMI + maxBMI) / 2).toFixed(1)}</Text>
-              <Text style={[styles.yAxisLabel, { color: theme.text }]}>{minBMI.toFixed(1)}</Text>
+              <Text style={[styles.yAxisLabel, { color: theme.text }]}>{chartMaxBMI.toFixed(1)}</Text>
+              <Text style={[styles.yAxisLabel, { color: theme.text }]}>{((chartMinBMI + chartMaxBMI) / 2).toFixed(1)}</Text>
+              <Text style={[styles.yAxisLabel, { color: theme.text }]}>{chartMinBMI.toFixed(1)}</Text>
             </View>
 
             {/* Chart area */}
@@ -180,7 +185,7 @@ export function BMIProgressChart() {
 
               {/* Connecting lines and points */}
               {history.map((entry, index) => {
-                const normalizedBMI = (entry.bmi - minBMI) / bmiRange;
+                const normalizedBMI = (entry.bmi - chartMinBMI) / bmiRange;
                 const yPosition = (1 - normalizedBMI) * 100;
 
                 return (
@@ -189,7 +194,7 @@ export function BMIProgressChart() {
                     {index < history.length - 1 && (
                       <ConnectingLine
                         fromY={yPosition}
-                        toY={((1 - (history[index + 1].bmi - minBMI) / bmiRange) * 100)}
+                        toY={((1 - (history[index + 1].bmi - chartMinBMI) / bmiRange) * 100)}
                         index={index}
                         color={theme.tint}
                       />

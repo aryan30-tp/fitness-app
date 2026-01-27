@@ -22,23 +22,27 @@ export default function HomeScreen() {
   const userProfile = useProfile((state) => state.userProfile);
   const saveUserProfile = useProfile((state) => state.saveUserProfile);
   const [showWeeklyModal, setShowWeeklyModal] = useState(false);
+  const [initialLoadComplete, setInitialLoadComplete] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
       const load = async () => {
         try {
           await loadWorkouts();
+          // Mark initial load as complete after a short delay to ensure splash finishes
+          setTimeout(() => setInitialLoadComplete(true), 3000);
         } catch (e) {
           Alert.alert('Error', 'Could not load workouts.');
+          setTimeout(() => setInitialLoadComplete(true), 3000);
         }
       };
       load();
     }, [loadWorkouts])
   );
 
-  // Check if weekly update is needed
+  // Check if weekly update is needed - only after initial load
   useEffect(() => {
-    if (!userProfile) return;
+    if (!userProfile || !initialLoadComplete) return;
 
     const oneWeekInMs = 7 * 24 * 60 * 60 * 1000;
     const lastUpdate = userProfile.lastWeightHeightUpdate || 0;
@@ -47,7 +51,7 @@ export default function HomeScreen() {
     if (now - lastUpdate >= oneWeekInMs) {
       setShowWeeklyModal(true);
     }
-  }, [userProfile]);
+  }, [userProfile, initialLoadComplete]);
 
   const handleWeeklyUpdate = async (weight: number, height: number) => {
     if (!userProfile) return;
@@ -121,16 +125,6 @@ export default function HomeScreen() {
       </View>
       
       <View style={styles.content}>
-        <Animated.View entering={SlideInUp.delay(300).duration(600)} style={styles.buttonContainer}>
-          {currentWorkout ? (
-            <Link href="/workout/current" asChild>
-              <CustomButton title="Resume workout" />
-            </Link>
-          ) : (
-            <CustomButton title="Start new workout" onPress={onStartWorkout} />
-          )}
-        </Animated.View>
-
         {workouts.length > 0 && (
           <Animated.View entering={FadeIn.delay(400).duration(600)} style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Recent Workouts</Text>
@@ -143,6 +137,17 @@ export default function HomeScreen() {
           contentContainerStyle={{ gap: 8, paddingBottom: 20 }}
           renderItem={({ item }) => <WorkoutListItem workout={item} />}
           showsVerticalScrollIndicator={false}
+          ListHeaderComponent={
+            <Animated.View entering={SlideInUp.delay(300).duration(600)} style={styles.buttonContainer}>
+              {currentWorkout ? (
+                <Link href="/workout/current" asChild>
+                  <CustomButton title="Resume workout" />
+                </Link>
+              ) : (
+                <CustomButton title="Start new workout" onPress={onStartWorkout} />
+              )}
+            </Animated.View>
+          }
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
               <View style={[styles.emptyIconCircle, { backgroundColor: colorScheme === 'dark' ? 'rgba(255, 107, 53, 0.1)' : 'rgba(10, 79, 6, 0.1)' }]}>
