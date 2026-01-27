@@ -11,6 +11,7 @@ import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { WeeklyUpdateModal } from '@/components/general/WeeklyUpdateModal';
+import { WalkthroughModal } from '@/components/general/WalkthroughModal';
 import Animated, { FadeIn, SlideInDown, SlideInUp } from 'react-native-reanimated';
 
 export default function HomeScreen() {
@@ -23,6 +24,7 @@ export default function HomeScreen() {
   const userProfile = useProfile((state) => state.userProfile);
   const saveUserProfile = useProfile((state) => state.saveUserProfile);
   const [showWeeklyModal, setShowWeeklyModal] = useState(false);
+  const [showWalkthrough, setShowWalkthrough] = useState(false);
   const [initialLoadComplete, setInitialLoadComplete] = useState(false);
   const [customAlert, setCustomAlert] = useState<{ visible: boolean; type?: 'info' | 'success' | 'error' | 'confirm'; title: string; message?: string }>({ visible: false, type: 'info', title: '', message: '' });
 
@@ -45,6 +47,12 @@ export default function HomeScreen() {
   // Check if weekly update is needed - only after initial load
   useEffect(() => {
     if (!userProfile || !initialLoadComplete) return;
+
+    // Show walkthrough if user hasn't seen it yet
+    if (!userProfile.hasSeenWalkthrough) {
+      setShowWalkthrough(true);
+      return;
+    }
 
     // If the user has never logged an update, don't prompt on first login
     if (!userProfile.lastWeightHeightUpdate) return;
@@ -88,6 +96,16 @@ export default function HomeScreen() {
     setShowWeeklyModal(false);
   };
 
+  const handleWalkthroughComplete = async () => {
+    if (userProfile) {
+      await saveUserProfile({
+        ...userProfile,
+        hasSeenWalkthrough: true,
+      });
+    }
+    setShowWalkthrough(false);
+  };
+
   const onStartWorkout = async () => {
     try {
       await startWorkout();
@@ -104,6 +122,10 @@ export default function HomeScreen() {
         backgroundColor: 'transparent',
       }}
     >
+      <WalkthroughModal
+        visible={showWalkthrough}
+        onComplete={handleWalkthroughComplete}
+      />
       <CustomAlert
         visible={customAlert.visible}
         type={customAlert.type}

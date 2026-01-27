@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { View, Text, TextInput, StyleSheet, Switch, ScrollView, TouchableOpacity, KeyboardAvoidingView, Platform } from 'react-native';
 import CustomButton from '@/components/general/CustomButton';
 import { CustomAlert } from '@/components/general/CustomAlert';
+import { WalkthroughModal } from '@/components/general/WalkthroughModal';
 import { Picker } from '@react-native-picker/picker';
 import Colors from '@/constants/Colors';
 import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
@@ -33,6 +34,7 @@ export default function SettingsScreen() {
   const [goal, setGoal] = useState<'cutting' | 'bulking'>(userProfile?.goal || 'cutting');
   const [selectedTheme, setSelectedTheme] = useState(themePreference);
   const [showBMIChart, setShowBMIChart] = useState(false);
+  const [showWalkthrough, setShowWalkthrough] = useState(false);
   const [alertVisible, setAlertVisible] = useState(false);
   const [alertTitle, setAlertTitle] = useState('');
   const [alertMessage, setAlertMessage] = useState('');
@@ -134,6 +136,10 @@ export default function SettingsScreen() {
         keyboardShouldPersistTaps="handled"
         contentInsetAdjustmentBehavior="automatic"
       >
+      <WalkthroughModal
+        visible={showWalkthrough}
+        onComplete={() => setShowWalkthrough(false)}
+      />
       <CustomAlert
         visible={alertVisible}
         title={alertTitle}
@@ -237,6 +243,15 @@ export default function SettingsScreen() {
           </Picker>
         </View>
         <CustomButton title="Save Profile Changes" onPress={handleSaveProfile} />
+      </Animated.View>
+
+      {/* Tutorial */}
+      <Animated.View entering={SlideInDown.delay(250).duration(600)} style={styles.section}>
+        <CustomButton 
+          title="Show Tutorial"
+          onPress={() => setShowWalkthrough(true)}
+          type="outline"
+        />
       </Animated.View>
 
       {/* Reset App */}
