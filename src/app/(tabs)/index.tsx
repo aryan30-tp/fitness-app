@@ -1,8 +1,9 @@
 import { Link, router, useFocusEffect } from 'expo-router';
 import { View, Text } from '@/components/general/Themed';
 import CustomButton from '@/components/general/CustomButton';
+import CustomAlert from '@/components/general/CustomAlert';
 import WorkoutListItem from '@/components/workouts/WorkoutListItem';
-import { FlatList, Alert, StyleSheet } from 'react-native';
+import { FlatList, StyleSheet } from 'react-native';
 import { useWorkouts, useProfile } from '@/store';
 import { useCallback, useState, useEffect } from 'react';
 import Colors from '@/constants/Colors';
@@ -23,6 +24,7 @@ export default function HomeScreen() {
   const saveUserProfile = useProfile((state) => state.saveUserProfile);
   const [showWeeklyModal, setShowWeeklyModal] = useState(false);
   const [initialLoadComplete, setInitialLoadComplete] = useState(false);
+  const [customAlert, setCustomAlert] = useState({ visible: false, type: 'success' as const, title: '', message: '' });
 
   useFocusEffect(
     useCallback(() => {
@@ -63,9 +65,9 @@ export default function HomeScreen() {
         height,
         lastWeightHeightUpdate: Date.now(),
       });
-      setShowWeeklyModal(false);
-      Alert.alert('Success', 'Your profile has been updated!');
+      setCustomAlert({ visible: true, type: 'success', title: 'Success', message: 'Your profile has been updated!' });
     } catch (e) {
+      setCustomAlert({ visible: true, type: 'error', title: 'Error', message: 'Could not update profile.' }
       Alert.alert('Error', 'Could not update profile.');
     }
   };
@@ -97,6 +99,13 @@ export default function HomeScreen() {
         backgroundColor: 'transparent',
       }}
     >
+      <CustomAlert
+        visible={customAlert.visible}
+        type={customAlert.type}
+        title={customAlert.title}
+        message={customAlert.message}
+        onDismiss={() => setCustomAlert({ ...customAlert, visible: false })}
+      />
       {userProfile && (
         <WeeklyUpdateModal
           visible={showWeeklyModal}
