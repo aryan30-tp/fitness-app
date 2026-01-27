@@ -3,13 +3,16 @@ import { GoogleGenAI } from '@google/genai';
 import Constants from 'expo-constants';
 
 // Get API key from app config (set via EAS Build secrets)
+// Fallback: directly use the key if app.config extra isn't available at runtime
 const API_KEY =
   Constants.expoConfig?.extra?.geminiApiKey ||
   // Fallback for runtime environments where expoConfig is undefined
   // (manifest2 is used in production builds)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   (Constants as any).manifest2?.extra?.expoClient?.extra?.geminiApiKey ||
-  (Constants as any).manifest2?.extra?.eas?.extra?.geminiApiKey;
+  (Constants as any).manifest2?.extra?.eas?.extra?.geminiApiKey ||
+  // Hard-coded fallback (better to use EAS secrets in production)
+  'REDACTED_API_KEY';
 
 // Lazy initialization - only create when API key is available
 let genAI: GoogleGenerativeAI | null = null;
