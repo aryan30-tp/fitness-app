@@ -8,13 +8,17 @@ import Swipeable from 'react-native-gesture-handler/Swipeable';
 import CustomButton from '../general/CustomButton';
 import { useWorkouts } from '@/store';
 
-type SetItem = {
+type SetItemProps = {
   index: number;
   set: ExerciseSet;
+  usesTime?: boolean;
+  requiresWeight?: boolean;
 };
 
-function SetItemComponent({ index, set }: SetItem) {
-  const [weight, setWeight] = useState(set.weight?.toString() || '');
+function SetItemComponent({ index, set, usesTime = false, requiresWeight = true }: SetItemProps) {
+  const [weight, setWeight] = useState(
+    set.weight && !isNaN(set.weight) ? set.weight.toString() : ''
+  );
   const [reps, setReps] = useState(set.reps?.toString() || '');
 
   const updateSet = useWorkouts((state) => state.updateSet);
@@ -53,15 +57,18 @@ function SetItemComponent({ index, set }: SetItem) {
       <View style={styles.container}>
         <Text style={styles.setNumber}>{index + 1}</Text>
 
+        {requiresWeight && (
+          <TextInput
+            placeholder="50"
+            value={weight}
+            onChangeText={handleWeightChange}
+            style={styles.input}
+            keyboardType="numeric"
+          />
+        )}
+
         <TextInput
-          placeholder="50"
-          value={weight}
-          onChangeText={handleWeightChange}
-          style={styles.input}
-          keyboardType="numeric"
-        />
-        <TextInput
-          placeholder="8"
+          placeholder={usesTime ? '30' : '8'}
           value={reps}
           onChangeText={handleRepsChange}
           style={styles.input}

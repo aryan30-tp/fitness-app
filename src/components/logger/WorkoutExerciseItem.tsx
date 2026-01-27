@@ -5,24 +5,36 @@ import SetItem from './SetItem';
 import { ExerciseSet, ExerciseWithSets } from '@/types/models';
 import CustomButton from '../general/CustomButton';
 import { useWorkouts } from '@/store';
+import exercisesList from '@/data/exercises';
 
-type WorkoutExerciseItem = {
+type WorkoutExerciseItemProps = {
   exercise: ExerciseWithSets;
 };
 
-export default function WorkoutExerciseItem({ exercise }: WorkoutExerciseItem) {
+export default function WorkoutExerciseItem({ exercise }: WorkoutExerciseItemProps) {
   const addSet = useWorkouts((state) => state.addSet);
+
+  // Find exercise metadata from exercises list
+  const exerciseMetadata = exercisesList.find(ex => ex.name === exercise.name) || {};
+  const usesTime = (exerciseMetadata as any)?.usesTime || false;
+  const requiresWeight = (exerciseMetadata as any)?.requiresWeight !== false;
 
   return (
     <Card title={exercise.name}>
       <View style={styles.header}>
         <Text style={styles.setNumber}>Set</Text>
-        <Text style={styles.setInfo}>kg</Text>
-        <Text style={styles.setInfo}>Reps</Text>
+        {requiresWeight && <Text style={styles.setInfo}>kg</Text>}
+        <Text style={styles.setInfo}>{usesTime ? 'Time (s)' : 'Reps'}</Text>
       </View>
       <View style={{ gap: 5 }}>
         {exercise.sets.map((item, index) => (
-          <SetItem key={item.id} index={index} set={item} />
+          <SetItem 
+            key={item.id} 
+            index={index} 
+            set={item}
+            usesTime={usesTime}
+            requiresWeight={requiresWeight}
+          />
         ))}
       </View>
       <CustomButton

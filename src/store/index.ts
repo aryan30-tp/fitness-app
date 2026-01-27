@@ -192,7 +192,17 @@ export const useWorkouts = create<State & Actions>()(
     },
 
     addSet: async (exerciseId) => {
-      const newSet = await createSet(exerciseId);
+      const { currentWorkout } = get();
+      const exercise = currentWorkout?.exercises.find(
+        (e) => e.id === exerciseId
+      );
+
+      // Find exercise metadata to determine if weight is required
+      const exercisesList = (await import('@/data/exercises')).default;
+      const exerciseMetadata = exercisesList.find(ex => ex.name === exercise?.name) || {};
+      const requiresWeight = (exerciseMetadata as any)?.requiresWeight !== false;
+
+      const newSet = await createSet(exerciseId, undefined, undefined, requiresWeight);
 
       set((state) => {
         const exercise = state.currentWorkout?.exercises.find(
