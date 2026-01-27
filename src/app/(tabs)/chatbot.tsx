@@ -1,19 +1,21 @@
+import { Ionicons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native'; // New Import
+import { router } from 'expo-router';
 import React, { useState, useRef, useLayoutEffect, useEffect } from 'react'; // Add useLayoutEffect
 import { View, Text, TextInput, FlatList, ActivityIndicator, StyleSheet, KeyboardAvoidingView, Platform, Alert, ScrollView, TouchableOpacity } from 'react-native';
 import Animated, { FadeIn, SlideInRight, SlideInLeft, SlideInDown, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context'; // New import
+
+import { ChatHistoryButton } from '@/components/chatbot/ChatHistoryButton'; // New Import
+import { ChatHistoryModal } from '@/components/chatbot/ChatHistoryModal';
+import { NewChatButton } from '@/components/chatbot/NewChatButton'; // New Import
 import CustomButton from '@/components/general/CustomButton';
 import Colors from '@/constants/Colors';
 import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
-import { useSafeAreaInsets } from 'react-native-safe-area-context'; // New import
+import { generateWorkoutSuggestion, cancelGenerateRequest } from '@/services/geminiService';
 import { useProfile, useWorkouts, useChat } from '@/store'; // Add useChat
-import { generateWorkoutSuggestion } from '@/services/geminiService';
-import { router } from 'expo-router';
-import { useNavigation } from '@react-navigation/native'; // New Import
 import { WorkoutSuggestion, Message, BotResponseContent } from '@/types/models'; // This should be the only import
-import { ChatHistoryModal } from '@/components/chatbot/ChatHistoryModal';
-import { NewChatButton } from '@/components/chatbot/NewChatButton'; // New Import
-import { ChatHistoryButton } from '@/components/chatbot/ChatHistoryButton'; // New Import
-import { Ionicons } from '@expo/vector-icons';
+
 
 export default function ChatbotScreen() {
   const colorScheme = usePreferredColorScheme();
@@ -55,6 +57,11 @@ export default function ChatbotScreen() {
 
   useEffect(() => {
     loadChatSessions();
+    
+    // Cleanup: Cancel any pending requests when unmounting
+    return () => {
+      cancelGenerateRequest();
+    };
   }, [loadChatSessions]);
 
   useEffect(() => {
@@ -62,8 +69,11 @@ export default function ChatbotScreen() {
     if (!currentChatSessionId && chatSessions.length === 0) {
       startNewChat();
     } else if (!currentChatSessionId && chatSessions.length > 0) {
-      // If sessions exist but none is current, load the most recent one
-      setCurrentChatSession(chatSessions[0].id);
+      // If sessions exist but none is current, load the most recent one (safe array access)
+      const mostRecentSession = chatSessions[0];
+      if (mostRecentSession && mostRecentSession.id) {
+        setCurrentChatSession(mostRecentSession.id);
+      }
     }
   }, [currentChatSessionId, chatSessions.length, startNewChat, setCurrentChatSession]);
 
@@ -71,8 +81,16 @@ export default function ChatbotScreen() {
 
   const sendMessageToGemini = async (prompt: string) => {
     setIsLoading(true);
+    
+    // Sanitize and limit input
+    const sanitizedPrompt = prompt.trim().slice(0, 1000);
+    if (!sanitizedPrompt) {
+      setIsLoading(false);
+      return;
+    }
+    
     // Add user message to current session immediately
-    await addMessage('user', prompt); // Save user message to DB
+    await addMessage('user', sanitizedPrompt); // Save user message to DB
     
     let botMessageText = "I apologize, but I'm having trouble generating a workout suggestion right now. Please try again later.";
     let botMessageContent: BotResponseContent | { response: string } | undefined;
@@ -83,61 +101,58 @@ export default function ChatbotScreen() {
         throw new Error("User profile not loaded. Cannot generate workout.");
       }
 
-      const fullPrompt = `You are a friendly and encouraging fitness trainer. The user's profile is - Height: ${userProfile.height}cm, Weight: ${userProfile.weight}kg, Goal: ${userProfile.goal}.
-      The user is asking for a workout for: "${prompt}".
-      
-      Please suggest 3-4 exercises. For each exercise, provide:
-      - Name of the exercise
-      - Recommended number of sets
-      - Recommended reps (e.g., "8-12", "to failure")
-      - Recommended weight (e.g., "50kg", "bodyweight", "light", "heavy")
-      
-      Present your response as a JSON object with the following keys:
-      - "introMessage": (string) A friendly conversational introduction.
-      - "workoutPlan": (array of objects) Each object representing an exercise with "name" (string), "sets" (number), "reps" (string), and "weight" (string).
-      - "explanationAfterTable": (string) A detailed explanation about the workout or exercises, to be displayed after the workout table.
-      - "outroMessage": (string) A friendly conversational closing remark.
-      
-      If the user asks anything unrelated to fitness or workouts, or if you cannot generate a workout suggestion, respond conversationally within a JSON object with a single key "response" containing "I am just a trainer for fitness and workouts. How can I help you with your fitness goals today?". Do NOT include any other keys in such cases.
-      
-      Example of a workout suggestion JSON response:
+      const fullPrompt = `You are a friendly, knowledgeable fitness coach. The user's profile is: Height ${userProfile.height} cm, Weight ${userProfile.weight} kg, Goal ${userProfile.goal.replace(/"/g, '\\"')}.
+
+      STEP 1: Decide if the user explicitly wants a WORKOUT PLAN or not.
+      - If they clearly ask for a workout, training plan, routine, program, split, or specific exercises, generate a workout plan in JSON (see format below).
+      - If they ask about diet, nutrition, recovery, lifestyle, or general questions, respond conversationally in plain text (no JSON, no code fences).
+      - If they ask something non-fitness, answer briefly and politely in plain text.
+
+      WORKOUT RESPONSE FORMAT (only when they asked for a workout):
+      Wrap the JSON in \`\`\`json ... \`\`\` so it can be parsed. Use keys:
       {
-        "introMessage": "Alright, based on your goal of ${userProfile.goal}, here's a great workout for ${prompt}!",
-        "workoutPlan": [
-          { "name": "Barbell Bench Press", "sets": 3, "reps": "8-12", "weight": "50kg" },
-          { "name": "Incline Dumbbell Press", "sets": 3, "reps": "10-15", "weight": "20kg dumbbells" },
-          { "name": "Cable Crossover", "sets": 3, "reps": "12-15", "weight": "moderate weight" }
-        ],
-        "explanationAfterTable": "Barbell Bench Press is a compound exercise targeting the chest, shoulders, and triceps. Incline Dumbbell Press emphasizes the upper chest. Cable Crossovers provide a good stretch and contraction for the chest muscles. Focus on controlled movements and proper form.",
-        "outroMessage": "Let me know if you'd like to try this one! Remember to focus on form and listen to your body."
+        "introMessage": string,
+        "workoutPlan": [ { "name": string, "sets": number, "reps": string, "weight": string } ],
+        "explanationAfterTable": string,
+        "outroMessage": string
       }
-      
-      User's request: "${prompt}"`;
+      Keep it concise: 3-4 exercises with sets/reps/weight guidance.
+
+      NON-WORKOUT RESPONSES:
+      - Answer in friendly, helpful natural language.
+      - No JSON, no code fences, no tables. Keep it short and actionable.
+
+      User request: "${prompt.replace(/"/g, '\\"')}"`;
 
       const geminiResponse = await generateWorkoutSuggestion(fullPrompt);
 
-      // Attempt to extract and parse JSON response
-      const jsonRegex = /```json\n([\s\S]*?)\n```/;
-      const jsonMatch = geminiResponse.match(jsonRegex);
-      
+      // Attempt to extract and parse JSON response - try multiple patterns
       let extractedJsonString: string | undefined;
-
-      if (jsonMatch && jsonMatch[1]) {
+      
+      // Try ```json ... ``` format first
+      let jsonMatch = geminiResponse.match(/```json\n([\s\S]*?)\n```/);
+      if (jsonMatch?.[1]) {
         extractedJsonString = jsonMatch[1];
+      } else {
+        // Try ``` ... ``` format (without 'json' label)
+        jsonMatch = geminiResponse.match(/```\n([\s\S]*?)\n```/);
+        if (jsonMatch?.[1]) {
+          extractedJsonString = jsonMatch[1];
+        } else {
+          // Try to find JSON object directly {... } in response
+          const objectMatch = geminiResponse.match(/\{[\s\S]*\}/);
+          if (objectMatch?.[0]) {
+            extractedJsonString = objectMatch[0];
+          }
+        }
       }
 
       try {
         if (extractedJsonString) {
           const jsonResponse = JSON.parse(extractedJsonString);
 
-          // Check if it's a generic "I am just a trainer" response
-          if (jsonResponse.response) {
-            botMessageContent = { response: jsonResponse.response };
-            botMessageText = jsonResponse.response;
-            setShowActionButtons(false);
-          } 
           // Check if it's a structured workout plan response
-          else if (jsonResponse.workoutPlan && Array.isArray(jsonResponse.workoutPlan) && 
+          if (jsonResponse.workoutPlan && Array.isArray(jsonResponse.workoutPlan) && 
                      jsonResponse.introMessage && jsonResponse.explanationAfterTable && jsonResponse.outroMessage) {
             botMessageContent = {
               introMessage: jsonResponse.introMessage,
@@ -150,7 +165,11 @@ export default function ChatbotScreen() {
             setShowActionButtons(true);
           } 
           // If JSON is there but not recognized, fallback to full conversational text
-          else {
+          else if (jsonResponse.response) {
+            botMessageText = jsonResponse.response;
+            botMessageContent = { response: jsonResponse.response };
+            setShowActionButtons(false);
+          } else {
             botMessageText = geminiResponse; // Use full response if not structured JSON
             botMessageContent = { response: geminiResponse };
             setShowActionButtons(false);
@@ -186,7 +205,11 @@ export default function ChatbotScreen() {
         botMessageText = "I apologize, but I'm having trouble generating a workout suggestion right now. Please try again later.";
       }
       botMessageContent = { response: botMessageText };
-      await addMessage('bot', botMessageText, botMessageContent); // Save error message with structured content
+      try {
+        await addMessage('bot', botMessageText, botMessageContent); // Save error message with structured content
+      } catch (addMessageError) {
+        console.error('Failed to save error message:', addMessageError);
+      }
       Alert.alert('Error', botMessageText);
     } finally {
       setIsLoading(false);
@@ -195,14 +218,15 @@ export default function ChatbotScreen() {
   };
 
   const handleSendMessage = () => {
-    if (inputMessage.trim() === '') return;
+    const trimmedMessage = inputMessage.trim();
+    if (trimmedMessage === '') return;
 
     if (!userProfile) {
       Alert.alert('Profile Missing', 'Please complete your profile in the Settings tab before using the chatbot.');
       return;
     }
 
-    sendMessageToGemini(inputMessage.trim());
+    sendMessageToGemini(trimmedMessage);
     setInputMessage('');
     setShowActionButtons(false); // Hide action buttons on new message
     setWorkoutSuggestion(null);
@@ -216,10 +240,10 @@ export default function ChatbotScreen() {
     try {
       await startWorkoutWithExercises(workoutSuggestion); // Use the new action
       router.push('/workout/current');
-      // Clear chat after starting workout
-      await setCurrentChatSession(null); // Clear messages by setting current session to null
+      // Clear chat after starting workout and navigation succeeds
       setWorkoutSuggestion(null);
       setShowActionButtons(false);
+      await setCurrentChatSession(null); // Clear messages by setting current session to null
     } catch (e) {
       console.error("Error starting workout with suggestion:", e);
       Alert.alert('Error', 'Could not start a new workout with the suggestion.');
@@ -332,7 +356,7 @@ export default function ChatbotScreen() {
 
     useEffect(() => {
       bounceAnim.value = withSpring(1, { damping: 10, mass: 1, overshootClamping: false });
-    }, []);
+    }, [bounceAnim]); // Add bounceAnim to dependencies
 
     const bounceAnimStyle = useAnimatedStyle(() => ({
       transform: [{ scale: 0.8 + bounceAnim.value * 0.2 }],
@@ -357,10 +381,10 @@ export default function ChatbotScreen() {
             {[
               { icon: 'barbell' as const, label: 'Workout plans' },
               { icon: 'nutrition' as const, label: 'Diet & nutrition' },
-              { icon: 'medical' as const, label: 'Muscle recovery' },
-              { icon: 'flame' as const, label: 'Fat loss tips' },
-              { icon: 'body' as const, label: 'Muscle soreness' },
-              { icon: 'fitness' as const, label: 'Fitness advice' },
+              { icon: 'fitness-outline' as const, label: 'Chest workout' },
+              { icon: 'body' as const, label: 'Leg day' },
+              { icon: 'footsteps' as const, label: 'Upper body' },
+              { icon: 'trophy' as const, label: 'Core exercises' },
             ].map((suggestion, index) => (
               <Animated.View
                 key={index}
@@ -406,12 +430,23 @@ export default function ChatbotScreen() {
   return (
     <KeyboardAvoidingView
       style={[styles.container, { backgroundColor: theme.background, paddingTop: insets.top }]}
-      behavior="padding"
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : undefined} // Let KeyboardAvoidingView calculate for Android
+      behavior='padding'
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
     >
       <View style={{ flex: 1 }}>
         {messages.length === 0 ? (
-          <EmptyState theme={theme} colorScheme={colorScheme ?? 'light'} onSelectSuggestion={setInputMessage} />
+          <EmptyState theme={theme} colorScheme={colorScheme ?? 'light'} onSelectSuggestion={(label) => {
+            setInputMessage(label);
+            // Use setTimeout with current handleSendMessage to avoid stale closure
+            const timeoutId = setTimeout(() => {
+              if (label.trim() && userProfile) {
+                sendMessageToGemini(label);
+                setShowActionButtons(false);
+                setWorkoutSuggestion(null);
+              }
+            }, 100);
+            return () => clearTimeout(timeoutId);
+          }} />
         ) : (
           <FlatList
             ref={flatListRef}
@@ -419,7 +454,10 @@ export default function ChatbotScreen() {
             renderItem={renderMessage}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.messageList}
+            scrollEnabled={true}
+            keyboardDismissMode="interactive"
             onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
+            onLayout={() => flatListRef.current?.scrollToEnd({ animated: true })}
           />
         )}
 
@@ -437,12 +475,13 @@ export default function ChatbotScreen() {
         <View style={[styles.inputContainer, { borderColor: theme.tabIconDefault }]}>
           <TextInput
             style={[styles.textInput, { borderColor: theme.tabIconDefault, color: theme.text, backgroundColor: theme.textInputBackground }]}
-            placeholder="Ask your trainer for a workout (e.g., 'triceps')"
+            placeholder="Ask anything (workouts, diet, recovery, habits)"
             placeholderTextColor={theme.tabIconDefault}
             value={inputMessage}
-            onChangeText={setInputMessage}
+            onChangeText={(text) => setInputMessage(text.slice(0, 1000))}
             onSubmitEditing={handleSendMessage}
             multiline
+            maxLength={1000}
           />
           <CustomButton title="Send" onPress={handleSendMessage} disabled={isLoading} style={styles.sendButton} />
         </View>

@@ -1,8 +1,9 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import React from 'react';
 import { Pressable, StyleSheet } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
+
 import Colors from '@/constants/Colors';
+import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
 
 type ChatHistoryButtonProps = {
   onPress: () => void;

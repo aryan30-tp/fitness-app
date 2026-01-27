@@ -1,8 +1,9 @@
+import FontAwesome5 from '@expo/vector-icons/FontAwesome5';
 import { Modal, StyleSheet } from 'react-native';
-import { View, Text } from '@/components/general/Themed';
+
 import Card from '@/components/general/Card';
 import CustomButton from '@/components/general/CustomButton';
-import FontAwesome5 from '@expo/vector-icons/FontAwesome5';
+import { View, Text } from '@/components/general/Themed';
 
 type ValidationAlertProps = {
   visible: boolean;

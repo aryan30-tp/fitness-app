@@ -1,9 +1,10 @@
-import { Exercise, ExerciseWithSets } from '@/types/models';
-import { cleanSets, createSet, getSetTotalWeight } from '@/services/setService';
 import * as Crypto from 'expo-crypto';
+
 import exercises from '@/data/exercises';
 import { deleteExercise, saveExercise } from '@/db/exercises';
 import { getSets } from '@/db/sets';
+import { cleanSets, createSet, getSetTotalWeight } from '@/services/setService';
+import { Exercise, ExerciseWithSets } from '@/types/models';
 
 export const getExerciseTotalWeight = (exercise: ExerciseWithSets) => {
   return exercise.sets.reduce(
@@ -12,7 +13,11 @@ export const getExerciseTotalWeight = (exercise: ExerciseWithSets) => {
   );
 };
 
-export const createExercise = async (name: string, workoutId: string) => {
+export const createExercise = async (
+  name: string,
+  workoutId: string,
+  requiresWeight: boolean = true
+) => {
   try {
     const newExercise: ExerciseWithSets = {
       id: Crypto.randomUUID(),
@@ -24,8 +29,8 @@ export const createExercise = async (name: string, workoutId: string) => {
     // save to db
     await saveExercise(newExercise);
 
-    // add one empty set
-    newExercise.sets.push(await createSet(newExercise.id));
+    // add one empty set with correct weight requirement
+    newExercise.sets.push(await createSet(newExercise.id, undefined, undefined, requiresWeight));
 
     return newExercise;
   } catch (error) {

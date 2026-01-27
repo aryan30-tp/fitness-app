@@ -1,18 +1,21 @@
+import { Ionicons } from '@expo/vector-icons';
+import dayjs from 'dayjs';
 import { Link, router, useFocusEffect } from 'expo-router';
-import { View, Text } from '@/components/general/Themed';
-import CustomButton from '@/components/general/CustomButton';
-import { CustomAlert } from '@/components/general/CustomAlert';
-import WorkoutListItem from '@/components/workouts/WorkoutListItem';
-import { FlatList, StyleSheet } from 'react-native';
-import { useWorkouts, useProfile } from '@/store';
 import { useCallback, useState, useEffect } from 'react';
+import { FlatList, StyleSheet } from 'react-native';
+import Animated, { FadeIn, SlideInDown, SlideInUp } from 'react-native-reanimated';
+
+import { CustomAlert } from '@/components/general/CustomAlert';
+import CustomButton from '@/components/general/CustomButton';
+import { WorkoutListSkeleton } from '@/components/general/SkeletonLoader';
+import { View, Text } from '@/components/general/Themed';
+import { WalkthroughModal } from '@/components/general/WalkthroughModal';
+import { WeeklyUpdateModal } from '@/components/general/WeeklyUpdateModal';
+import WorkoutListItem from '@/components/workouts/WorkoutListItem';
 import Colors from '@/constants/Colors';
 import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
-import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
-import { WeeklyUpdateModal } from '@/components/general/WeeklyUpdateModal';
-import { WalkthroughModal } from '@/components/general/WalkthroughModal';
-import Animated, { FadeIn, SlideInDown, SlideInUp } from 'react-native-reanimated';
+import { useWorkouts, useProfile } from '@/store';
+
 
 export default function HomeScreen() {
   const currentWorkout = useWorkouts((state) => state.currentWorkout);
@@ -95,6 +98,20 @@ export default function HomeScreen() {
     }
   };
 
+  const estimateCalories = (workout: typeof workouts[number]) => {
+    if (!workout.finishedAt || !workout.createdAt) return 0;
+    const minutesDiff = dayjs(workout.finishedAt).diff(dayjs(workout.createdAt), 'minute', true);
+    const minutes = Math.max(0, minutesDiff);
+    const weight = userProfile?.weight || 70; // fallback if profile missing
+    const MET = 6; // moderate strength training estimate
+    const calories = (MET * 3.5 * weight / 200) * minutes;
+    return Math.round(Math.max(0, calories));
+  };
+
+  const totalCalories = workouts
+    .filter(w => w.finishedAt && w.createdAt)
+    .reduce((sum, w) => sum + estimateCalories(w), 0);
+
   const handleDismissWeeklyModal = async () => {
     // Update the timestamp so it doesn't show again immediately
     if (userProfile) {
@@ -156,6 +173,11 @@ export default function HomeScreen() {
               <Text style={styles.statNumber}>{workouts.reduce((sum, w) => sum + (w.exercises?.length || 0), 0)}</Text>
               <Text style={styles.statLabel}>Exercises</Text>
             </Animated.View>
+            <Animated.View entering={SlideInDown.delay(500).duration(600)} style={[styles.statCard, { backgroundColor: colorScheme === 'dark' ? 'rgba(255, 107, 53, 0.15)' : 'rgba(10, 79, 6, 0.15)' }]}>
+              <Ionicons name="flame-outline" size={20} color={Colors[colorScheme].tint} />
+              <Text style={styles.statNumber}>{totalCalories}</Text>
+              <Text style={styles.statLabel}>Calories</Text>
+            </Animated.View>
           </Animated.View>
         )}
       </View>
@@ -185,29 +207,33 @@ export default function HomeScreen() {
             </Animated.View>
           }
           ListEmptyComponent={
-            <View style={styles.emptyContainer}>
-              <View style={[styles.emptyIconCircle, { backgroundColor: colorScheme === 'dark' ? 'rgba(255, 107, 53, 0.1)' : 'rgba(10, 79, 6, 0.1)' }]}>
-                <Ionicons name="fitness" size={64} color={Colors[colorScheme].tint} />
+            !initialLoadComplete ? (
+              <WorkoutListSkeleton />
+            ) : (
+              <View style={styles.emptyContainer}>
+                <View style={[styles.emptyIconCircle, { backgroundColor: colorScheme === 'dark' ? 'rgba(255, 107, 53, 0.1)' : 'rgba(10, 79, 6, 0.1)' }]}>
+                  <Ionicons name="fitness" size={64} color={Colors[colorScheme].tint} />
+                </View>
+                <Text style={styles.emptyTitle}>Ready to Transform?</Text>
+                <Text style={styles.emptyText}>
+                  Your fitness journey starts with a single workout. Let's make it count!
+                </Text>
+                <View style={styles.tipsContainer}>
+                  <View style={styles.tipRow}>
+                    <Ionicons name="checkmark-circle" size={20} color={Colors[colorScheme].tint} />
+                    <Text style={styles.tipText}>Track your progress effortlessly</Text>
+                  </View>
+                  <View style={styles.tipRow}>
+                    <Ionicons name="checkmark-circle" size={20} color={Colors[colorScheme].tint} />
+                    <Text style={styles.tipText}>Get AI-powered workout suggestions</Text>
+                  </View>
+                  <View style={styles.tipRow}>
+                    <Ionicons name="checkmark-circle" size={20} color={Colors[colorScheme].tint} />
+                    <Text style={styles.tipText}>Build strength consistently</Text>
+                  </View>
+                </View>
               </View>
-              <Text style={styles.emptyTitle}>Ready to Transform?</Text>
-              <Text style={styles.emptyText}>
-                Your fitness journey starts with a single workout. Let's make it count!
-              </Text>
-              <View style={styles.tipsContainer}>
-                <View style={styles.tipRow}>
-                  <Ionicons name="checkmark-circle" size={20} color={Colors[colorScheme].tint} />
-                  <Text style={styles.tipText}>Track your progress effortlessly</Text>
-                </View>
-                <View style={styles.tipRow}>
-                  <Ionicons name="checkmark-circle" size={20} color={Colors[colorScheme].tint} />
-                  <Text style={styles.tipText}>Get AI-powered workout suggestions</Text>
-                </View>
-                <View style={styles.tipRow}>
-                  <Ionicons name="checkmark-circle" size={20} color={Colors[colorScheme].tint} />
-                  <Text style={styles.tipText}>Build strength consistently</Text>
-                </View>
-              </View>
-            </View>
+            )
           }
         />
       </View>

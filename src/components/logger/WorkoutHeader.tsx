@@ -1,8 +1,11 @@
-import { View, Text } from '@/components/general/Themed';
-import { useEffect, useState } from 'react';
-import { calculateDuration } from '@/utils/time';
 import FontAwesome5 from '@expo/vector-icons/FontAwesome5';
+import { useEffect, useState } from 'react';
+
+import { View, Text } from '@/components/general/Themed';
 import { useWorkouts } from '@/store';
+import { calculateDuration } from '@/utils/time';
+
+
 
 export default function WorkoutHeader() {
   const [timer, setTimer] = useState('0:00');

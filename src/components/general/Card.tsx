@@ -1,6 +1,7 @@
 import { Link } from 'expo-router';
 import React from 'react';
 import { StyleSheet, Pressable, StyleProp, ViewStyle } from 'react-native';
+
 import { View, Text, useThemeColor } from '@/components/general/Themed';
 
 type CardProps = {

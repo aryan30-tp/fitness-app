@@ -1,19 +1,20 @@
-import Card from '@/components/general/Card';
-import { View, Text } from '@/components/general/Themed';
-import { StyleSheet } from 'react-native';
 import FontAwesome5 from '@expo/vector-icons/FontAwesome5';
-import { WorkoutWithExercises } from '@/types/models';
 import dayjs from 'dayjs';
+import { useEffect, useState } from 'react';
+import { StyleSheet } from 'react-native';
 import Swipeable from 'react-native-gesture-handler/Swipeable';
 
-import { getBestSet } from '@/services/setService';
-import { getWorkoutTotalWeight } from '@/services/workoutService';
-import { calculateDuration } from '@/utils/time';
+import Card from '@/components/general/Card';
 import CustomButton from '@/components/general/CustomButton';
-import { useWorkouts } from '@/store';
+import { View, Text } from '@/components/general/Themed';
 import Colors from '@/constants/Colors';
 import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
-import exercisesList from '@/data/exercises';
+import { getBestSet } from '@/services/setService';
+import { getWorkoutTotalWeight } from '@/services/workoutService';
+import { useWorkouts } from '@/store';
+import { WorkoutWithExercises } from '@/types/models';
+import { getExerciseMetadata } from '@/utils/exerciseMetadata';
+import { calculateDuration } from '@/utils/time';
 
 type WorkoutListItem = {
   workout: WorkoutWithExercises;
@@ -23,9 +24,34 @@ export default function WorkoutListItem({ workout }: WorkoutListItem) {
   const deleteWorkout = useWorkouts((state) => state.deleteWorkout);
   const colorScheme = usePreferredColorScheme();
   const theme = Colors[colorScheme];
+  const [metaMap, setMetaMap] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const entries = await Promise.all(
+          workout.exercises.map(async (ex) => {
+            try {
+              return [ex.name, (await getExerciseMetadata(ex.name)).usesTime];
+            } catch (error) {
+              console.error(`Failed to load metadata for ${ex.name}:`, error);
+              return [ex.name, false]; // Default to non-time exercise on error
+            }
+          })
+        );
+        setMetaMap(Object.fromEntries(entries));
+      } catch (error) {
+        console.error('Failed to load exercise metadata:', error);
+        // Set empty metaMap on catastrophic failure - exercises will default to 'reps'
+        setMetaMap({});
+      }
+    })();
+  }, [workout.id]); // Only re-run when workout ID changes, not entire exercises array
 
   const handleDelete = async () => {
-    await deleteWorkout(workout.id);
+    if (workout && workout.id) {
+      await deleteWorkout(workout.id);
+    }
   };
 
   const renderRightActions = () => (
@@ -52,8 +78,7 @@ export default function WorkoutListItem({ workout }: WorkoutListItem) {
 
         {workout.exercises.map((exercise) => {
           const bestSet = getBestSet(exercise.sets);
-          const exerciseMetadata = exercisesList.find(ex => ex.name === exercise.name) || {};
-          const usesTime = (exerciseMetadata as any)?.usesTime || false;
+          const usesTime = metaMap[exercise.name] || false;
           return (
             <View key={exercise.id} style={styles.row}>
               <Text style={{ color: theme.tabIconDefault }}>

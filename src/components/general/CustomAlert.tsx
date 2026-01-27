@@ -1,7 +1,9 @@
 import React from 'react';
 import { Modal, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+
 import Colors from '@/constants/Colors';
 import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
+
 import CustomButton from './CustomButton';
 
 export type CustomAlertType = 'info' | 'success' | 'error' | 'confirm';
@@ -43,7 +45,7 @@ export function CustomAlert({
           {message ? <Text style={[styles.message, { color: theme.text }]}>{message}</Text> : null}
           <View style={styles.actions}>
             {type === 'confirm' && (
-              <TouchableOpacity style={[styles.actionGhost]} onPress={onCancel}>
+              <TouchableOpacity style={styles.actionGhost} onPress={onCancel}>
                 <Text style={[styles.ghostText, { color: theme.text }]}>{cancelText}</Text>
               </TouchableOpacity>
             )}

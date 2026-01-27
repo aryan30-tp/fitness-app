@@ -1,9 +1,8 @@
 import { GoogleGenerativeAI, HarmBlockThreshold, HarmCategory } from '@google/generative-ai';
-import { GoogleGenAI } from '@google/genai';
 import Constants from 'expo-constants';
 
 // Get API key from app config (embedded at build time from .env or EAS secrets)
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+ 
 const API_KEY =
   Constants.expoConfig?.extra?.geminiApiKey ||
   (Constants as any).manifest2?.extra?.expoClient?.extra?.geminiApiKey ||
@@ -11,6 +10,9 @@ const API_KEY =
 
 // Lazy initialization - only create when API key is available
 let genAI: GoogleGenerativeAI | null = null;
+
+// Store abort controller for cancellation
+let requestController: AbortController | null = null;
 
 const getGenAI = () => {
   if (!API_KEY) {
@@ -53,15 +55,45 @@ const getModel = () => {
 
 export async function generateWorkoutSuggestion(prompt: string): Promise<string> {
   try {
+    // Cancel previous request if still pending
+    if (requestController) {
+      requestController.abort();
+    }
+    
+    requestController = new AbortController();
+    
     const model = getModel();
     const result = await model.generateContent(prompt);
     const response = await result.response;
     return response.text();
   } catch (error: any) {
-    console.error("Gemini Error:", error);
+    // Don't log abort errors
+    if (error?.name !== 'AbortError') {
+      console.error("Gemini Error:", error);
+    }
+    
+    if (error?.name === 'AbortError') {
+      return ""; // Silent cancellation
+    }
+    
     if (error.message?.includes('GEMINI_API_KEY is not configured')) {
       return "⚠️ AI chatbot is not configured yet. Please contact the developer to set up the API key.";
     }
+    
+    // Detect offline errors
+    if (error.message?.includes('Network') || error.message?.includes('fetch')) {
+      return "📡 No internet connection. Please check your network and try again.";
+    }
+    
     return "I'm having trouble connecting to my fitness brain right now. Try again in a second!";
+  } finally {
+    requestController = null;
+  }
+}
+
+export function cancelGenerateRequest() {
+  if (requestController) {
+    requestController.abort();
+    requestController = null;
   }
 }

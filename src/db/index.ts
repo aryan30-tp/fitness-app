@@ -65,6 +65,21 @@ const createWeightHistoryTableQuery = `
     created_at TEXT
   );`;
 
+const createCustomExercisesTableQuery = `
+  CREATE TABLE IF NOT EXISTS custom_exercises (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    muscle TEXT NOT NULL,
+    requiresWeight INTEGER DEFAULT 1,
+    usesTime INTEGER DEFAULT 0
+  );`;
+
+const createCustomMuscleGroupsTableQuery = `
+  CREATE TABLE IF NOT EXISTS custom_muscle_groups (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE
+  );`;
+
 export const getDB = async (): Promise<SQLite.SQLiteDatabase> => {
   if (db) {
     return db;
@@ -88,6 +103,8 @@ export const getDB = async (): Promise<SQLite.SQLiteDatabase> => {
         await newDb.execAsync(createChatSessionsTableQuery);
         await newDb.execAsync(createChatMessagesTableQuery);
         await newDb.execAsync(createWeightHistoryTableQuery);
+        await newDb.execAsync(createCustomExercisesTableQuery);
+        await newDb.execAsync(createCustomMuscleGroupsTableQuery);
 
         // --- Database Migrations ---
         // Check if 'bot_response_content' column exists in 'chat_messages'
@@ -111,6 +128,14 @@ export const getDB = async (): Promise<SQLite.SQLiteDatabase> => {
         if (!lastUpdateExists) {
           await newDb.execAsync(
             "ALTER TABLE user_profile ADD COLUMN last_weight_height_update INTEGER;"
+          );
+        }
+
+        // Check if 'tutorial_shown' column exists in 'user_profile'
+        const tutorialShownExists = profileColumns.some(col => col.name === 'tutorial_shown');
+        if (!tutorialShownExists) {
+          await newDb.execAsync(
+            "ALTER TABLE user_profile ADD COLUMN tutorial_shown INTEGER DEFAULT 0;"
           );
         }
       });

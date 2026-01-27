@@ -1,9 +1,10 @@
+import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Dimensions, ScrollView, ActivityIndicator } from 'react-native';
-import { getWeightHistory, WeightHistoryEntry } from '@/db/weightHistory';
+
 import Colors from '@/constants/Colors';
+import { getWeightHistory, WeightHistoryEntry } from '@/db/weightHistory';
 import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
-import { Ionicons } from '@expo/vector-icons';
 
 const screenWidth = Dimensions.get('window').width;
 

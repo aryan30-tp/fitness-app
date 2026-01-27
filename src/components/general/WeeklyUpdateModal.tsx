@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import {
   Modal,
@@ -8,12 +9,13 @@ import {
   ScrollView,
   TouchableOpacity,
 } from 'react-native';
-import { View, Text } from './Themed';
-import CustomButton from './CustomButton';
-import { UserProfile } from '@/types/models';
-import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
+
 import Colors from '@/constants/Colors';
-import { Ionicons } from '@expo/vector-icons';
+import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
+import { UserProfile } from '@/types/models';
+
+import CustomButton from './CustomButton';
+import { View, Text } from './Themed';
 
 type WeeklyUpdateModalProps = {
   visible: boolean;

@@ -1,27 +1,29 @@
-import { Stack, router } from 'expo-router'; // Add router
-import { Platform, StyleSheet } from 'react-native';
-import * as SplashScreen from 'expo-splash-screen';
 import {
   ThemeProvider,
   DefaultTheme,
   DarkTheme,
 } from '@react-navigation/native';
-import Colors from '@/constants/Colors';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useDrizzleStudio } from 'expo-drizzle-studio-plugin';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Stack, router } from 'expo-router'; // Add router
+import * as SplashScreen from 'expo-splash-screen';
+import * as SQLite from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
-import { LinearGradient } from 'expo-linear-gradient';
-import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-
-import { useDrizzleStudio } from 'expo-drizzle-studio-plugin';
-import * as SQLite from 'expo-sqlite';
-
-import { GestureHandlerRootView, State } from 'react-native-gesture-handler';
-import { dbName, getDB } from '@/db';
-import { useWorkouts, useProfile } from '@/store'; // Add useProfile
 import { useEffect, useRef, useState } from 'react';
-import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
+import { Platform, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
 import CustomSplashScreen from '@/components/general/SplashScreen';
+import Colors from '@/constants/Colors';
+
+import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { GestureHandlerRootView, State } from 'react-native-gesture-handler';
+
+import { dbName, getDB } from '@/db';
+import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
+import { useWorkouts, useProfile } from '@/store'; // Add useProfile
+import { getTutorialShown, setTutorialShown } from '@/db/profile'; // Import tutorial functions
 
 // Keep the native splash visible until we decide to hide it
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -49,6 +51,7 @@ export default function RootLayout() {
   const lastThemeRef = useRef(theme);
   const splashOpacity = useSharedValue(1);
   const [nativeSplashHidden, setNativeSplashHidden] = useState(false);
+  const [tutorialVisible, setTutorialVisible] = useState(false); // New state for tutorial visibility
 
   useEffect(() => {
     async function prepare() {
@@ -59,6 +62,12 @@ export default function RootLayout() {
         await loadWorkouts();
         await loadUserProfile(); // Load user profile
         await loadThemePreference();
+        // Show tutorial only on first launch
+        const tutorialAlreadyShown = await getTutorialShown();
+        if (!tutorialAlreadyShown) {
+          setTutorialVisible(true);
+          await setTutorialShown();
+        }
       } catch (e) {
         console.warn(e);
       } finally {

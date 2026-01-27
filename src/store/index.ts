@@ -1,12 +1,5 @@
-import {
-  ExerciseSet,
-  ExerciseWithSets,
-  WorkoutWithExercises,
-  ChatSession, // New Import
-  ChatMessage, // New Import
-  Message, // New Import
-  BotResponseContent, // New Import
-} from '@/types/models';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import dayjs from 'dayjs'; // New Import
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 
@@ -18,8 +11,11 @@ import {
   deleteChatSession as deleteChatSessionDB, // New Import, renamed to avoid conflict
   deleteAllChatHistory as deleteAllChatHistoryDB, // New Import, renamed to avoid conflict
 } from '@/db/chat'; // New Import
-import dayjs from 'dayjs'; // New Import
-
+import { getUserProfile, saveUserProfile as saveUserProfileDB, deleteUserProfile as deleteUserProfileDB } from '@/db/profile';
+import { deleteSet } from '@/db/sets';
+import { saveWeightHistoryEntry } from '@/db/weightHistory';
+import { createExercise } from '@/services/exerciseService';
+import { createSet, updateSet } from '@/services/setService';
 import {
   finishWorkout as finishWorkoutService,
   getCurrentWorkoutWithExercises,
@@ -27,15 +23,20 @@ import {
   newWorkout,
   deleteWorkout as deleteWorkoutService,
 } from '@/services/workoutService';
-import { createExercise } from '@/services/exerciseService';
-import { createSet, updateSet } from '@/services/setService';
-import { deleteSet } from '@/db/sets';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+
 
 // Add new imports at the top
-import { getUserProfile, saveUserProfile as saveUserProfileDB, deleteUserProfile as deleteUserProfileDB } from '@/db/profile';
 import { UserProfile, WorkoutSuggestion } from '@/types/models';
-import { saveWeightHistoryEntry } from '@/db/weightHistory';
+import {
+  ExerciseSet,
+  ExerciseWithSets,
+  WorkoutWithExercises,
+  ChatSession, // New Import
+  ChatMessage, // New Import
+  Message, // New Import
+  BotResponseContent, // New Import
+} from '@/types/models';
+import { getExerciseMetadata, inferMetaFromSuggestion, saveCustomExercise } from '@/utils/exerciseMetadata';
 
 
 type State = {
@@ -55,12 +56,12 @@ type Actions = {
   addExercise: (name: string) => Promise<void>;
 
   addSet: (exerciseId: string) => Promise<void>;
-  updateSet: (
+  updateExerciseSet: (
     setId: string,
     updatedFields: Pick<ExerciseSet, 'reps' | 'weight'>
   ) => Promise<void>;
 
-  deleteSet: (setId: string) => void;
+  deleteSet: (setId: string) => Promise<void>;
   deleteWorkout: (workoutId: string) => Promise<void>;
 
   dismissValidationError: () => void;
@@ -97,28 +98,57 @@ export const useWorkouts = create<State & Actions>()(
       const workout = await newWorkout(); // Create the main workout
       let exercisesWithSets: ExerciseWithSets[] = [];
 
+      // Batch collect custom exercises to save
+      const customExercisesToSave: Array<{ meta: any, name: string }> = [];
+      
+      // Load built-in list once before loop
+      const builtInList = (await import('@/data/exercises')).default;
+
       for (const suggestedExercise of workoutSuggestion.exercises) {
-        const newExercise = await createExercise(suggestedExercise.name, workout.id);
-        let sets: ExerciseSet[] = [];
-        for (let i = 0; i < suggestedExercise.sets; i++) {
-          // Parse reps from suggestion (handles "8-12" -> 8, "to failure" -> undefined)
-          let initialReps: number | undefined;
-          const repsMatch = suggestedExercise.reps.match(/\d+/);
-          if (repsMatch) {
-            initialReps = parseInt(repsMatch[0], 10);
+        try {
+          const meta = inferMetaFromSuggestion(suggestedExercise);
+          const isBuiltIn = builtInList.some((ex: any) => ex.name.toLowerCase() === suggestedExercise.name.toLowerCase());
+          if (!isBuiltIn) {
+            customExercisesToSave.push({ meta, name: suggestedExercise.name });
           }
 
-          const newSet = await createSet(
-            newExercise.id,
-            // Convert weight to number only if it's a valid number string, otherwise undefined
-            (suggestedExercise.weight && !isNaN(parseFloat(suggestedExercise.weight)))
+          const newExercise = await createExercise(suggestedExercise.name, workout.id, meta.requiresWeight);
+          let sets: ExerciseSet[] = [];
+          for (let i = 0; i < suggestedExercise.sets; i++) {
+            // Parse reps from suggestion (handles "8-12" -> 8, "to failure" -> undefined, or time strings)
+            let initialReps: number | undefined;
+            const repsMatch = suggestedExercise.reps.match(/\d+/);
+            if (repsMatch) {
+              initialReps = parseInt(repsMatch[0], 10);
+            }
+
+            const parsedWeight = (suggestedExercise.weight && !isNaN(parseFloat(suggestedExercise.weight)))
               ? parseFloat(suggestedExercise.weight)
-              : undefined,
-            initialReps // Use parsed reps from suggestion
-          );
-          sets.push(newSet);
+              : undefined;
+
+            const newSet = await createSet(
+              newExercise.id,
+              parsedWeight,
+              initialReps, // Use parsed reps/time from suggestion
+              meta.requiresWeight
+            );
+            sets.push(newSet);
+          }
+          exercisesWithSets.push({ ...newExercise, sets: sets });
+        } catch (error) {
+          console.error(`Failed to create exercise ${suggestedExercise.name}:`, error);
+          // Continue with other exercises instead of failing entire workout
         }
-        exercisesWithSets.push({ ...newExercise, sets: sets });
+      }
+
+      // Batch save all custom exercises in parallel
+      if (customExercisesToSave.length > 0) {
+        const results = await Promise.allSettled(customExercisesToSave.map(({ meta }) => saveCustomExercise(meta)));
+        results.forEach((result, index) => {
+          if (result.status === 'rejected') {
+            console.error(`Failed to save custom exercise ${customExercisesToSave[index].name}:`, result.reason);
+          }
+        });
       }
 
       set((state) => {
@@ -144,22 +174,33 @@ export const useWorkouts = create<State & Actions>()(
         return;
       }
 
-      // Import exercises list to check exercise metadata
-      const exercisesList = (await import('@/data/exercises')).default;
-
       // Validate that every set is complete
       const validationErrors: string[] = [];
-      currentWorkout.exercises.forEach((exercise) => {
+      
+      // Pre-load all metadata in parallel to avoid sequential async calls
+      const metadataCache = new Map<string, { requiresWeight: boolean }>();
+      const metadataResults = await Promise.allSettled(
+        currentWorkout.exercises.map(async (exercise) => {
+          const meta = await getExerciseMetadata(exercise.name);
+          return { name: exercise.name, requiresWeight: meta.requiresWeight };
+        })
+      );
+      
+      // Populate cache with successful results, use defaults for failures
+      metadataResults.forEach((result) => {
+        if (result.status === 'fulfilled') {
+          metadataCache.set(result.value.name, { requiresWeight: result.value.requiresWeight });
+        }
+      });
+
+      for (const exercise of currentWorkout.exercises) {
         // if an exercise has no sets, it's also an issue
         if (exercise.sets.length === 0) {
           validationErrors.push(`${exercise.name} - No sets added`);
         }
 
-        // Find exercise metadata to check what fields are required
-        const exerciseMetadata = exercisesList.find(
-          (ex: any) => ex.name === exercise.name
-        ) || {};
-        const requiresWeight = (exerciseMetadata as any)?.requiresWeight !== false;
+        // Get cached metadata
+        const requiresWeight = metadataCache.get(exercise.name)?.requiresWeight ?? true;
 
         exercise.sets.forEach((set, index) => {
           // Always check reps/time is filled
@@ -176,7 +217,7 @@ export const useWorkouts = create<State & Actions>()(
             );
           }
         });
-      });
+      }
 
       if (validationErrors.length > 0) {
         set((state) => {
@@ -186,51 +227,79 @@ export const useWorkouts = create<State & Actions>()(
         return;
       }
 
-      await finishWorkoutService(currentWorkout);
-      const workouts = await getWorkoutsWithExercises();
+      try {
+        await finishWorkoutService(currentWorkout);
+        const workouts = await getWorkoutsWithExercises();
 
-      set((state) => {
-        state.currentWorkout = null;
-        state.workouts = workouts;
-      });
+        set((state) => {
+          state.currentWorkout = null;
+          state.workouts = workouts;
+          state.validationError = null;
+          state.showValidationAlert = false;
+        });
+      } catch (error) {
+        console.error('Failed to finish workout:', error);
+        set((state) => {
+          state.validationError = ['Failed to save workout. Please try again.'];
+          state.showValidationAlert = true;
+        });
+        throw error;
+      }
     },
 
     addExercise: async (name: string) => {
       const { currentWorkout } = get();
       if (!currentWorkout) {
+        console.warn('Cannot add exercise: no active workout');
         return;
       }
 
-      const newExercise = await createExercise(name, currentWorkout.id);
+      const meta = await getExerciseMetadata(name);
+      const newExercise = await createExercise(name, currentWorkout.id, meta.requiresWeight);
 
       set((state) => {
-        state.currentWorkout?.exercises.push(newExercise);
+        if (state.currentWorkout) {
+          state.currentWorkout.exercises.push(newExercise);
+        }
       });
     },
 
     addSet: async (exerciseId) => {
       const { currentWorkout } = get();
-      const exercise = currentWorkout?.exercises.find(
+      if (!currentWorkout) {
+        console.warn('Cannot add set: no active workout');
+        return;
+      }
+      
+      const exercise = currentWorkout.exercises.find(
         (e) => e.id === exerciseId
       );
+      if (!exercise) {
+        console.warn('Cannot add set: exercise not found');
+        return;
+      }
 
       // Find exercise metadata to determine if weight is required
-      const exercisesList = (await import('@/data/exercises')).default;
-      const exerciseMetadata = exercisesList.find(ex => ex.name === exercise?.name) || {};
-      const requiresWeight = (exerciseMetadata as any)?.requiresWeight !== false;
+      const meta = await getExerciseMetadata(exercise.name);
+      const requiresWeight = meta.requiresWeight !== false;
 
-      const newSet = await createSet(exerciseId, undefined, undefined, requiresWeight);
+      try {
+          const newSet = await createSet(exerciseId, undefined, undefined, requiresWeight);
 
-      set((state) => {
-        const exercise = state.currentWorkout?.exercises.find(
-          (e) => e.id === exerciseId
-        );
-
-        exercise?.sets?.push(newSet);
-      });
+        set((state) => {
+          const exercise = state.currentWorkout?.exercises.find(
+            (e) => e.id === exerciseId
+          );
+          if (exercise) {
+            exercise.sets.push(newSet);
+          }
+        });
+      } catch (error) {
+        console.error('Failed to add set:', error);
+      }
     },
 
-    updateSet: async (setId, updatedFields) => {
+    updateExerciseSet: async (setId, updatedFields) => {
       const { currentWorkout } = get();
       const exercise = currentWorkout?.exercises.find((exercise) =>
         exercise.sets.some((set) => set.id === setId)
@@ -263,27 +332,31 @@ export const useWorkouts = create<State & Actions>()(
         }
       });
     },
-    deleteSet: (setId) => {
-      deleteSet(setId); // delete at the database layer
-      set((state) => {
-        if (!state.currentWorkout) {
-          return;
-        }
-        const exercise = state.currentWorkout.exercises.find((exercise) =>
-          exercise.sets.some((set) => set.id === setId)
-        );
-        if (!exercise) {
-          return;
-        }
-        exercise.sets = exercise.sets.filter((set) => set.id !== setId);
-
-        if (exercise.sets.length === 0) {
-          // that was the last set
-          state.currentWorkout.exercises = state.currentWorkout.exercises.filter(
-            (ex) => ex.id !== exercise.id
+    deleteSet: async (setId) => {
+      try {
+        await deleteSet(setId); // delete at the database layer
+        set((state) => {
+          if (!state.currentWorkout) {
+            return;
+          }
+          const exercise = state.currentWorkout.exercises.find((exercise) =>
+            exercise.sets.some((set) => set.id === setId)
           );
-        }
-      });
+          if (!exercise) {
+            return;
+          }
+          exercise.sets = exercise.sets.filter((set) => set.id !== setId);
+
+          if (exercise.sets.length === 0) {
+            // that was the last set
+            state.currentWorkout.exercises = state.currentWorkout.exercises.filter(
+              (ex) => ex.id !== exercise.id
+            );
+          }
+        });
+      } catch (error) {
+        console.error('Failed to delete set:', error);
+      }
     },
 
     deleteWorkout: async (workoutId: string) => {

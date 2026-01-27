@@ -1,10 +1,11 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import dayjs from 'dayjs';
 import React from 'react';
 import { Modal, View, Text, FlatList, Pressable, StyleSheet } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
+
 import Colors from '@/constants/Colors';
+import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
 import { useChat } from '@/store';
-import dayjs from 'dayjs';
 import { ChatSession } from '@/types/models';
 
 type ChatHistoryModalProps = {

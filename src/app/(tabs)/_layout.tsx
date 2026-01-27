@@ -1,9 +1,9 @@
+import { Tabs } from 'expo-router';
 import React from 'react';
-import { Platform, View } from 'react-native'; // Import View
+
 import { TabBarIcon } from '@/components/navigation/TabBarIcon';
 import Colors from '@/constants/Colors';
 import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
-import { Tabs } from 'expo-router';
 
 export default function TabLayout() {
   const colorScheme = usePreferredColorScheme();

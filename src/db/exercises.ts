@@ -1,6 +1,7 @@
-import { Exercise, Workout } from '@/types/models';
-import { getDB } from '.';
 import { DbExercise } from '@/types/db';
+import { Exercise, Workout } from '@/types/models';
+
+import { getDB } from '.';
 
 export const saveExercise = async (exercise: Exercise) => {
   try {

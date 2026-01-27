@@ -1,10 +1,13 @@
-import { ExerciseWithSets } from '@/types/models';
+import { useEffect, useState } from 'react';
+import { StyleSheet } from 'react-native';
+
 import Card from '@/components/general/Card';
 import { View, Text } from '@/components/general/Themed';
-import { StyleSheet } from 'react-native';
-import { getBestSet } from '@/services/setService';
 import Colors from '@/constants/Colors';
-import exercisesList from '@/data/exercises';
+import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
+import { getBestSet } from '@/services/setService';
+import { ExerciseWithSets } from '@/types/models';
+import { getExerciseMetadata } from '@/utils/exerciseMetadata';
 
 type WorkoutExerciseItem = {
   exercise: ExerciseWithSets;
@@ -12,8 +15,15 @@ type WorkoutExerciseItem = {
 
 export default function WorkoutExerciseItem({ exercise }: WorkoutExerciseItem) {
   const bestSet = getBestSet(exercise.sets);
-  const exerciseMetadata = exercisesList.find(ex => ex.name === exercise.name) || {};
-  const usesTime = (exerciseMetadata as any)?.usesTime || false;
+  const [usesTime, setUsesTime] = useState(false);
+  const colorScheme = usePreferredColorScheme();
+
+  useEffect(() => {
+    (async () => {
+      const meta = await getExerciseMetadata(exercise.name);
+      setUsesTime(meta.usesTime);
+    })();
+  }, [exercise.name]);
 
   return (
     <Card title={exercise.name}>
@@ -25,7 +35,7 @@ export default function WorkoutExerciseItem({ exercise }: WorkoutExerciseItem) {
             {
               backgroundColor:
                 exerciseSet.id === bestSet?.id
-                  ? Colors.dark.tint + '50'
+                  ? Colors[colorScheme].tint + '50'
                   : 'transparent',
             },
           ]}

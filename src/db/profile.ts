@@ -1,6 +1,8 @@
-import { getDB } from './index';
-import { UserProfile } from '@/types/models';
 import * as SQLite from 'expo-sqlite';
+
+import { UserProfile } from '@/types/models';
+
+import { getDB } from './index';
 
 export async function getUserProfile(): Promise<UserProfile | null> {
   const db = await getDB();
@@ -22,6 +24,23 @@ export async function getUserProfile(): Promise<UserProfile | null> {
     goal: result.goal,
     lastWeightHeightUpdate: result.last_weight_height_update,
   };
+}
+
+export async function getTutorialShown(): Promise<boolean> {
+  const db = await getDB();
+  const result = await db.getFirstAsync<{ tutorial_shown: number }>(
+    'SELECT tutorial_shown FROM user_profile WHERE id = ?',
+    ['user']
+  );
+  return result?.tutorial_shown === 1;
+}
+
+export async function setTutorialShown(): Promise<void> {
+  const db = await getDB();
+  await db.runAsync(
+    'UPDATE user_profile SET tutorial_shown = 1 WHERE id = ?',
+    ['user']
+  );
 }
 
 export async function saveUserProfile(profile: UserProfile): Promise<void> {

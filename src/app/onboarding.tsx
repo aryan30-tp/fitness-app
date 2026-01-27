@@ -1,12 +1,13 @@
+import { Picker } from '@react-native-picker/picker';
+import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { View, Text, TextInput, Button, StyleSheet } from 'react-native';
-import { router } from 'expo-router';
-import { useProfile } from '@/store';
+
+import { CustomAlert } from '@/components/general/CustomAlert';
 import CustomButton from '@/components/general/CustomButton';
-import { Picker } from '@react-native-picker/picker';
 import Colors from '@/constants/Colors';
 import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
-import { CustomAlert } from '@/components/general/CustomAlert';
+import { useProfile } from '@/store';
 
 export default function OnboardingScreen() {
   const colorScheme = usePreferredColorScheme();

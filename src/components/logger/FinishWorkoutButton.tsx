@@ -1,11 +1,12 @@
+import { router } from 'expo-router';
 import React, { useCallback } from 'react';
 import { View, StyleSheet } from 'react-native';
 import Swipeable from 'react-native-gesture-handler/Swipeable';
+
 import CustomButton from '@/components/general/CustomButton';
 import Colors from '@/constants/Colors';
 import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
 import { useWorkouts } from '@/store';
-import { router } from 'expo-router';
 
 type FinishWorkoutButtonProps = {
   onFinish: () => Promise<void>;

@@ -1,8 +1,9 @@
 import React from 'react';
 import { Pressable, Text, StyleSheet } from 'react-native';
-import { useChat } from '@/store';
-import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
+
 import Colors from '@/constants/Colors';
+import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
+import { useChat } from '@/store';
 
 export function NewChatButton() {
   const { startNewChat } = useChat();

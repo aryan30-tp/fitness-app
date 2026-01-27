@@ -1,9 +1,10 @@
-import { useLocalSearchParams } from 'expo-router';
-import { View, Text } from '@/components/general/Themed';
-import dummyWorkouts from '@/data/dummyWorkouts';
-import WorkoutExerciseItem from '@/components/workouts/WorkoutExerciseItem';
-import { FlatList, StyleSheet } from 'react-native';
 import dayjs from 'dayjs';
+import { useLocalSearchParams } from 'expo-router';
+import { FlatList, StyleSheet } from 'react-native';
+
+import { View, Text } from '@/components/general/Themed';
+import WorkoutExerciseItem from '@/components/workouts/WorkoutExerciseItem';
+import dummyWorkouts from '@/data/dummyWorkouts';
 import { useWorkouts } from '@/store';
 
 export default function WorkoutScreen() {

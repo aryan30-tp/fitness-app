@@ -1,21 +1,22 @@
-import {
-  ExerciseWithSets,
-  Workout,
-  WorkoutWithExercises,
-} from '@/types/models';
-import {
-  addSetsToExercise,
-  cleanExercise,
-  getExerciseTotalWeight,
-} from '@/services/exerciseService';
 import * as Crypto from 'expo-crypto';
+
+import { getExercises } from '@/db/exercises';
 import {
   getCurrentWorkout,
   getWorkouts,
   saveWorkout,
   deleteWorkout as deleteWorkoutDb,
 } from '@/db/workouts';
-import { getExercises } from '@/db/exercises';
+import {
+  addSetsToExercise,
+  cleanExercise,
+  getExerciseTotalWeight,
+} from '@/services/exerciseService';
+import {
+  ExerciseWithSets,
+  Workout,
+  WorkoutWithExercises,
+} from '@/types/models';
 
 export const getWorkoutTotalWeight = (workout: WorkoutWithExercises) => {
   return workout.exercises.reduce(
@@ -116,7 +117,12 @@ export const getWorkoutsWithExercises = async (): Promise<
   try {
     const workouts = await getWorkouts();
 
-    return await Promise.all(workouts.map(addExercisesToWorkout));
+    // Use Promise.allSettled to handle partial failures gracefully
+    const results = await Promise.allSettled(workouts.map(addExercisesToWorkout));
+    
+    return results
+      .filter((result) => result.status === 'fulfilled')
+      .map((result) => (result as PromiseFulfilledResult<WorkoutWithExercises>).value);
   } catch (error) {
     console.error('Error getting workouts with exercises:', error);
     throw error;

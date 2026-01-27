@@ -1,3 +1,4 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { ComponentProps, forwardRef, ReactNode } from 'react';
 import {
   StyleSheet,
@@ -7,8 +8,8 @@ import {
   Pressable,
   ColorValue,
 } from 'react-native';
+
 import { Text, useThemeColor } from '@/components/general/Themed';
-import { LinearGradient } from 'expo-linear-gradient';
 import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
 
 type CustomButton = {
@@ -17,14 +18,16 @@ type CustomButton = {
   style?: StyleProp<ViewStyle>;
   type?: 'primary' | 'outline' | 'link';
   color?: string;
+  disabled?: boolean;
 } & ComponentProps<typeof Pressable>;
 
 const CustomButton = forwardRef<View, CustomButton>(
   (
-    { rightIcon, title, style, type = 'primary', color, ...pressableProps },
+    { rightIcon, title, style, type = 'primary', color, disabled, ...pressableProps },
     ref
   ) => {
-    const tint = color || useThemeColor({}, 'tint');
+    const themeColor = useThemeColor({}, 'tint');
+    const tint = color || themeColor;
     const colorScheme = usePreferredColorScheme();
 
     const getGradientColors = (): [ColorValue, ColorValue] => {
@@ -38,8 +41,10 @@ const CustomButton = forwardRef<View, CustomButton>(
       <Pressable
         ref={ref}
         {...pressableProps}
+        disabled={disabled}
         style={[
           styles.button,
+          disabled && { opacity: 0.6 },
           type === 'outline' && { borderColor: tint, borderWidth: 2 },
           type === 'link' && { backgroundColor: 'transparent' },
           style,

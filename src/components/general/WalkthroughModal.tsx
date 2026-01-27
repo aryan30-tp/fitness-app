@@ -1,15 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import { Ionicons } from '@expo/vector-icons';
+import React, { useState, useEffect, memo } from 'react';
 import {
   Modal,
   StyleSheet,
   Dimensions,
   TouchableOpacity,
 } from 'react-native';
-import { View, Text } from './Themed';
-import CustomButton from './CustomButton';
-import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
-import Colors from '@/constants/Colors';
-import { Ionicons } from '@expo/vector-icons';
 import Animated, {
   FadeIn,
   FadeOut,
@@ -21,7 +17,14 @@ import Animated, {
   withDelay,
 } from 'react-native-reanimated';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
+import Colors from '@/constants/Colors';
+import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
+
+import CustomButton from './CustomButton';
+import { View, Text } from './Themed';
+
+
+const SCREEN_WIDTH = Dimensions.get('window').width;
 
 type Step = {
   icon: keyof typeof Ionicons.glyphMap;
@@ -57,7 +60,9 @@ const STEPS: Step[] = [
   },
 ];
 
-function SwipeDemo({ theme }: { theme: any }) {
+type ThemeColors = { tint: string; text: string; tabIconDefault: string; textInputBackground: string };
+
+function SwipeDemo({ theme }: { theme: ThemeColors }) {
   const translateX = useSharedValue(0);
   const [demoType, setDemoType] = useState<'workout' | 'set' | 'exercise'>('workout');
 
@@ -81,7 +86,7 @@ function SwipeDemo({ theme }: { theme: any }) {
     }, 2500);
     
     return () => clearInterval(interval);
-  }, []);
+  }, [translateX]);
 
   const itemStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: translateX.value }],
@@ -91,10 +96,10 @@ function SwipeDemo({ theme }: { theme: any }) {
     opacity: translateX.value < -20 ? 1 : 0,
   }));
 
-  const configs: Record<'workout' | 'set' | 'exercise', { icon: any; text: string; color: any; hint: string }> = {
-    workout: { icon: 'barbell' as const, text: 'Workout', color: theme.tint, hint: 'Swipe Left to Delete' },
-    set: { icon: 'fitness' as const, text: 'Set: 10 reps × 50kg', color: theme.tint, hint: 'Swipe Left to Delete' },
-    exercise: { icon: 'close-circle' as const, text: 'Top-Right Finish Button', color: '#22c55e', hint: 'Swipe finish button in exercise screen' },
+  const configs: Record<'workout' | 'set' | 'exercise', { icon: keyof typeof Ionicons.glyphMap; text: string; color: string; hint: string }> = {
+    workout: { icon: 'barbell', text: 'Workout', color: theme.tint, hint: 'Swipe Left to Delete' },
+    set: { icon: 'fitness', text: 'Set: 10 reps × 50kg', color: theme.tint, hint: 'Swipe Left to Delete' },
+    exercise: { icon: 'close-circle', text: 'Top-Right Finish Button', color: '#22c55e', hint: 'Swipe finish button in exercise screen' },
   };
 
   const config = configs[demoType];
@@ -121,7 +126,7 @@ function SwipeDemo({ theme }: { theme: any }) {
 }
 
 
-function ChatDemo({ theme }: { theme: any }) {
+function ChatDemo({ theme }: { theme: ThemeColors }) {
   const opacity1 = useSharedValue(0);
   const opacity2 = useSharedValue(0);
   const scaleGo = useSharedValue(1);
@@ -162,7 +167,7 @@ function ChatDemo({ theme }: { theme: any }) {
       -1,
       true
     );
-  }, []);
+  }, [opacity1, opacity2, scaleGo, scaleNo]);
 
   const message1Style = useAnimatedStyle(() => ({ opacity: opacity1.value }));
   const message2Style = useAnimatedStyle(() => ({ opacity: opacity2.value }));
@@ -193,7 +198,7 @@ function ChatDemo({ theme }: { theme: any }) {
   );
 }
 
-function BMIDemo({ theme }: { theme: any }) {
+function BMIDemo({ theme }: { theme: ThemeColors }) {
   const progress = useSharedValue(0);
 
   useEffect(() => {
@@ -206,7 +211,7 @@ function BMIDemo({ theme }: { theme: any }) {
       -1,
       false
     );
-  }, []);
+  }, [progress]);
 
   // BMI data points (y positions as percentages, inverted for display)
   const points = [
@@ -216,17 +221,6 @@ function BMIDemo({ theme }: { theme: any }) {
     { x: 75, y: 30 },   
     { x: 100, y: 25 },  // End lower (higher BMI improvement)
   ];
-
-  const createPath = (pointsToShow: number) => {
-    let path = `M ${points[0].x} ${points[0].y}`;
-    for (let i = 1; i < pointsToShow; i++) {
-      const curr = points[i];
-      const prev = points[i - 1];
-      const cpx = (prev.x + curr.x) / 2;
-      path += ` Q ${cpx} ${prev.y}, ${curr.x} ${curr.y}`;
-    }
-    return path;
-  };
 
   return (
     <View style={styles.demoContainer}>
@@ -238,95 +232,14 @@ function BMIDemo({ theme }: { theme: any }) {
         
         {/* Animated line */}
         <View style={styles.svgContainer}>
-          {points.map((point, i) => {
-            const dotOpacity = useSharedValue(0);
-            
-            useEffect(() => {
-              dotOpacity.value = withRepeat(
-                withSequence(
-                  withDelay(300 + i * 300, withTiming(1, { duration: 300 })),
-                  withDelay(800, withTiming(1, { duration: 0 })),
-                  withTiming(0, { duration: 0 })
-                ),
-                -1,
-                false
-              );
-            }, []);
-
-            const dotStyle = useAnimatedStyle(() => ({
-              opacity: dotOpacity.value,
-            }));
-
-            return (
-              <Animated.View
-                key={i}
-                style={[
-                  styles.linePoint,
-                  {
-                    left: `${point.x}%`,
-                    top: `${point.y}%`,
-                    backgroundColor: theme.tint,
-                  },
-                  dotStyle,
-                ]}
-              />
-            );
-          })}
+          {points.map((point, i) => (
+            <AnimatedDot key={i} point={point} index={i} theme={theme} />
+          ))}
           
           {/* Connecting lines */}
-          {points.slice(0, -1).map((point, i) => {
-            const lineOpacity = useSharedValue(0);
-            const lineWidth = useSharedValue(0);
-            
-            useEffect(() => {
-              lineOpacity.value = withRepeat(
-                withSequence(
-                  withDelay(300 + i * 300, withTiming(1, { duration: 100 })),
-                  withDelay(1100, withTiming(1, { duration: 0 })),
-                  withTiming(0, { duration: 0 })
-                ),
-                -1,
-                false
-              );
-              lineWidth.value = withRepeat(
-                withSequence(
-                  withDelay(300 + i * 300, withTiming(1, { duration: 300 })),
-                  withDelay(1100, withTiming(1, { duration: 0 })),
-                  withTiming(0, { duration: 0 })
-                ),
-                -1,
-                false
-              );
-            }, []);
-
-            const lineStyle = useAnimatedStyle(() => ({
-              opacity: lineOpacity.value,
-              transform: [{ scaleX: lineWidth.value }],
-            }));
-
-            const nextPoint = points[i + 1];
-            const length = Math.sqrt(
-              Math.pow((nextPoint.x - point.x), 2) + Math.pow((nextPoint.y - point.y), 2)
-            );
-            const angle = Math.atan2(nextPoint.y - point.y, nextPoint.x - point.x) * (180 / Math.PI);
-
-            return (
-              <Animated.View
-                key={`line-${i}`}
-                style={[
-                  styles.connectingLine,
-                  {
-                    left: `${point.x}%`,
-                    top: `${point.y}%`,
-                    width: `${length}%`,
-                    backgroundColor: theme.tint,
-                    transform: [{ rotate: `${angle}deg` }],
-                  },
-                  lineStyle,
-                ]}
-              />
-            );
-          })}
+          {points.slice(0, -1).map((point, i) => (
+            <AnimatedLine key={`line-${i}`} point={point} nextPoint={points[i + 1]} index={i} theme={theme} />
+          ))}
         </View>
         
         {/* Y-axis labels */}
@@ -339,7 +252,97 @@ function BMIDemo({ theme }: { theme: any }) {
   );
 }
 
-function WorkoutDemo({ theme }: { theme: any }) {
+const AnimatedDot = memo(({ point, index, theme }: { point: { x: number; y: number }; index: number; theme: ThemeColors }) => {
+  const dotOpacity = useSharedValue(0);
+  
+  useEffect(() => {
+    dotOpacity.value = withRepeat(
+      withSequence(
+        withDelay(300 + index * 300, withTiming(1, { duration: 300 })),
+        withDelay(800, withTiming(1, { duration: 0 })),
+        withTiming(0, { duration: 0 })
+      ),
+      -1,
+      false
+    );
+  }, [dotOpacity, index]);
+
+  const dotStyle = useAnimatedStyle(() => ({
+    opacity: dotOpacity.value,
+  }));
+
+  return (
+    <Animated.View
+      style={[
+        styles.linePoint,
+        {
+          left: `${point.x}%`,
+          top: `${point.y}%`,
+          backgroundColor: theme.tint,
+        },
+        dotStyle,
+      ]}
+    />
+  );
+});
+
+AnimatedDot.displayName = 'AnimatedDot';
+
+const AnimatedLine = memo(({ point, nextPoint, index, theme }: { point: { x: number; y: number }; nextPoint: { x: number; y: number }; index: number; theme: ThemeColors }) => {
+  const lineOpacity = useSharedValue(0);
+  const lineWidth = useSharedValue(0);
+  
+  useEffect(() => {
+    lineOpacity.value = withRepeat(
+      withSequence(
+        withDelay(300 + index * 300, withTiming(1, { duration: 100 })),
+        withDelay(1100, withTiming(1, { duration: 0 })),
+        withTiming(0, { duration: 0 })
+      ),
+      -1,
+      false
+    );
+    lineWidth.value = withRepeat(
+      withSequence(
+        withDelay(300 + index * 300, withTiming(1, { duration: 300 })),
+        withDelay(1100, withTiming(1, { duration: 0 })),
+        withTiming(0, { duration: 0 })
+      ),
+      -1,
+      false
+    );
+  }, [lineOpacity, lineWidth, index]);
+
+  const lineStyle = useAnimatedStyle(() => ({
+    opacity: lineOpacity.value,
+    transform: [{ scaleX: lineWidth.value }],
+  }));
+
+  const length = Math.sqrt(
+    Math.pow((nextPoint.x - point.x), 2) + Math.pow((nextPoint.y - point.y), 2)
+  );
+  const angle = Math.atan2(nextPoint.y - point.y, nextPoint.x - point.x) * (180 / Math.PI);
+
+  return (
+    <Animated.View
+      style={[
+        styles.connectingLine,
+        {
+          left: `${point.x}%`,
+          top: `${point.y}%`,
+          width: `${length}%`,
+          backgroundColor: theme.tint,
+          transform: [{ rotate: `${angle}deg` }],
+        },
+        lineStyle,
+      ]}
+    />
+  );
+});
+
+AnimatedLine.displayName = 'AnimatedLine';
+
+function WorkoutDemo({ theme }: { theme: ThemeColors }) {
   const scale = useSharedValue(0);
 
   useEffect(() => {
@@ -352,7 +355,7 @@ function WorkoutDemo({ theme }: { theme: any }) {
       -1,
       false
     );
-  }, []);
+  }, [scale]);
 
   const plusStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
@@ -607,24 +610,6 @@ const styles = StyleSheet.create({
     color: '#fff',
     opacity: 0.8,
     fontSize: 12,
-  },
-  chartContainer: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-around',
-    width: '80%',
-    height: 120,
-    gap: 8,
-  },
-  barWrapper: {
-    flex: 1,
-    height: '100%',
-    justifyContent: 'flex-end',
-  },
-  chartBar: {
-    width: '100%',
-    borderTopLeftRadius: 4,
-    borderTopRightRadius: 4,
   },
   lineChartContainer: {
     width: '85%',

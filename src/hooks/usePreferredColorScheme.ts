@@ -1,4 +1,5 @@
 import { useColorScheme as useSystemColorScheme } from 'react-native';
+
 import { useProfile } from '@/store';
 
 // Returns 'light' or 'dark' based on user preference, falling back to system

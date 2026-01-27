@@ -1,6 +1,7 @@
-import { Workout } from '../types/models';
-import { getDB } from './index';
 import { DbWorkout } from '../types/db';
+import { Workout } from '../types/models';
+
+import { getDB } from './index';
 
 export const saveWorkout = async (workout: Workout) => {
   try {
@@ -64,6 +65,12 @@ export const getWorkouts = async (): Promise<Workout[]> => {
   }
 };
 export const deleteWorkout = async (workoutId: string) => {
+  // Validate workoutId is UUID format
+  if (!workoutId || typeof workoutId !== 'string' || workoutId.length !== 36) {
+    console.error('Invalid workout ID format:', workoutId);
+    throw new Error('Invalid workout ID');
+  }
+
   try {
     const db = await getDB();
 

@@ -1,17 +1,20 @@
-import { useState, useEffect } from 'react';
-import { View, Text, TextInput, StyleSheet, Switch, ScrollView, TouchableOpacity, KeyboardAvoidingView, Platform } from 'react-native';
-import CustomButton from '@/components/general/CustomButton';
-import { CustomAlert } from '@/components/general/CustomAlert';
-import { WalkthroughModal } from '@/components/general/WalkthroughModal';
-import { Picker } from '@react-native-picker/picker';
-import Colors from '@/constants/Colors';
-import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
-import { useProfile, useWorkouts, useChat } from '@/store';
-import { deleteWorkout as deleteWorkoutService } from '@/services/workoutService';
-import { getDB } from '@/db';
 import { Ionicons } from '@expo/vector-icons';
-import { BMIProgressChart } from '@/components/general/BMIProgressChart';
+import { Picker } from '@react-native-picker/picker';
+import { useState, useEffect } from 'react';
+import { View, Text, TextInput, StyleSheet, Switch, ScrollView, TouchableOpacity, KeyboardAvoidingView, Platform, Keyboard, ActivityIndicator } from 'react-native';
 import Animated, { FadeIn, SlideInDown, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+
+import { BMIProgressChart } from '@/components/general/BMIProgressChart';
+import { CustomAlert } from '@/components/general/CustomAlert';
+import CustomButton from '@/components/general/CustomButton';
+import { WalkthroughModal } from '@/components/general/WalkthroughModal';
+import Colors from '@/constants/Colors';
+import { getDB } from '@/db';
+import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
+import { deleteWorkout as deleteWorkoutService } from '@/services/workoutService';
+import { useProfile, useWorkouts, useChat } from '@/store';
+
+
 
 export default function SettingsScreen() {
   const colorScheme = usePreferredColorScheme();
@@ -41,6 +44,9 @@ export default function SettingsScreen() {
   const [alertType, setAlertType] = useState<'info' | 'success' | 'error' | 'confirm'>('info');
   const [confirmAction, setConfirmAction] = useState<() => void>(() => () => {});
   const [refreshKey, setRefreshKey] = useState(0);
+  const [isSaving, setIsSaving] = useState(false);
+  const [heightError, setHeightError] = useState('');
+  const [weightError, setWeightError] = useState('');
 
 
   useEffect(() => {
@@ -67,13 +73,33 @@ export default function SettingsScreen() {
     const parsedHeight = parseFloat(height);
     const parsedWeight = parseFloat(weight);
 
-    if (isNaN(parsedHeight) || isNaN(parsedWeight) || parsedHeight <= 0 || parsedWeight <= 0) {
-      setAlertTitle('Invalid Numbers');
-      setAlertMessage('Enter valid, positive numbers for height and weight.');
+    // Validate parsed values
+    if (isNaN(parsedHeight) || isNaN(parsedWeight)) {
+      setAlertTitle('Invalid Input');
+      setAlertMessage('Height and weight must be valid numbers.');
       setAlertType('error');
       setAlertVisible(true);
       return;
     }
+
+    if (parsedHeight <= 0 || parsedHeight > 300) {
+      setAlertTitle('Invalid Height');
+      setAlertMessage('Height must be between 1 and 300 cm.');
+      setAlertType('error');
+      setAlertVisible(true);
+      return;
+    }
+
+    if (parsedWeight <= 0 || parsedWeight > 500) {
+      setAlertTitle('Invalid Weight');
+      setAlertMessage('Weight must be between 1 and 500 kg.');
+      setAlertType('error');
+      setAlertVisible(true);
+      return;
+    }
+
+    Keyboard.dismiss();
+    setIsSaving(true);
 
     try {
       await saveUserProfile({ height: parsedHeight, weight: parsedWeight, goal });
@@ -87,6 +113,8 @@ export default function SettingsScreen() {
       setAlertMessage('Failed to save profile. Please try again.');
       setAlertType('error');
       setAlertVisible(true);
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -102,6 +130,8 @@ export default function SettingsScreen() {
         await db.runAsync('DELETE FROM exercises');
         await db.runAsync('DELETE FROM sets');
         await db.runAsync('DELETE FROM weight_history');
+        await db.runAsync('DELETE FROM custom_exercises');
+        await db.runAsync('DELETE FROM custom_muscle_groups');
 
         await deleteUserProfile();
         await deleteAllChatHistory();
@@ -179,6 +209,14 @@ export default function SettingsScreen() {
         </TouchableOpacity>
         {showBMIChart && (
           <Animated.View entering={FadeIn.duration(500)} style={styles.chartContainer}>
+            {userProfile && (
+              <View style={{ alignItems: 'center', marginBottom: 15 }}>
+                <Text style={[styles.label, { color: theme.text }]}>Current BMI:</Text>
+                <Text style={[styles.sectionTitle, { color: theme.tint, marginBottom: 0 }]}>
+                  {(userProfile.weight / ((userProfile.height / 100) ** 2)).toFixed(1)}
+                </Text>
+              </View>
+            )}
             <BMIProgressChart key={refreshKey} />
           </Animated.View>
         )}
@@ -205,25 +243,87 @@ export default function SettingsScreen() {
         <View style={styles.inputGroup}>
           <Text style={[styles.label, { color: theme.text }]}>Height (cm):</Text>
           <TextInput
-            style={[styles.input, { borderColor: theme.tabIconDefault, color: theme.text, backgroundColor: theme.textInputBackground }]}
-            keyboardType="numeric"
+            style={[
+              styles.input,
+              {
+                borderColor: heightError ? 'crimson' : theme.tabIconDefault,
+                color: theme.text,
+                backgroundColor: theme.textInputBackground,
+                borderWidth: heightError ? 2 : 1,
+              },
+            ]}
+            keyboardType="decimal-pad"
             value={height}
-            onChangeText={setHeight}
+            onChangeText={(value) => {
+              const cleaned = value.replace(/[^0-9.]/g, '');
+              setHeight(cleaned);
+              
+              // Inline validation
+              if (cleaned) {
+                const h = parseFloat(cleaned);
+                if (isNaN(h) || h <= 0) {
+                  setHeightError('Must be a positive number');
+                } else if (h > 300) {
+                  setHeightError('Must be 300 cm or less');
+                } else {
+                  setHeightError('');
+                }
+              } else {
+                setHeightError('');
+              }
+            }}
             placeholder="e.g., 175"
             placeholderTextColor={theme.tabIconDefault}
+            maxLength={3}
           />
+          {heightError && (
+            <Text style={{ color: 'crimson', fontSize: 12, marginTop: 4 }}>
+              {heightError}
+            </Text>
+          )}
         </View>
 
         <View style={styles.inputGroup}>
           <Text style={[styles.label, { color: theme.text }]}>Weight (kg):</Text>
           <TextInput
-            style={[styles.input, { borderColor: theme.tabIconDefault, color: theme.text, backgroundColor: theme.textInputBackground }]}
-            keyboardType="numeric"
+            style={[
+              styles.input,
+              {
+                borderColor: weightError ? 'crimson' : theme.tabIconDefault,
+                color: theme.text,
+                backgroundColor: theme.textInputBackground,
+                borderWidth: weightError ? 2 : 1,
+              },
+            ]}
+            keyboardType="decimal-pad"
             value={weight}
-            onChangeText={setWeight}
+            onChangeText={(value) => {
+              const cleaned = value.replace(/[^0-9.]/g, '');
+              setWeight(cleaned);
+              
+              // Inline validation
+              if (cleaned) {
+                const w = parseFloat(cleaned);
+                if (isNaN(w) || w <= 0) {
+                  setWeightError('Must be a positive number');
+                } else if (w > 500) {
+                  setWeightError('Must be 500 kg or less');
+                } else {
+                  setWeightError('');
+                }
+              } else {
+                setWeightError('');
+              }
+            }}
             placeholder="e.g., 70"
             placeholderTextColor={theme.tabIconDefault}
+            maxLength={3}
           />
+          {weightError && (
+            <Text style={{ color: 'crimson', fontSize: 12, marginTop: 4 }}>
+              {weightError}
+            </Text>
+          )}
         </View>
 
         <View style={styles.inputGroup}>
@@ -238,7 +338,11 @@ export default function SettingsScreen() {
             <Picker.Item label="Bulking" value="bulking" />
           </Picker>
         </View>
-        <CustomButton title="Save Profile Changes" onPress={handleSaveProfile} />
+        <CustomButton 
+          title={isSaving ? "Saving..." : "Save Profile Changes"} 
+          onPress={handleSaveProfile}
+          disabled={isSaving}
+        />
       </Animated.View>
 
       {/* Tutorial */}
@@ -250,6 +354,12 @@ export default function SettingsScreen() {
       {/* Reset App */}
       <Animated.View entering={SlideInDown.delay(400).duration(600)} style={styles.section}>
         <CustomButton title="Reset App" onPress={handleResetApp} />
+      </Animated.View>
+
+      {/* App Version */}
+      <Animated.View entering={SlideInDown.delay(500).duration(600)} style={[styles.section, { alignItems: 'center' }]}>
+        <Text style={[styles.sectionTitle, { color: theme.text }]}>About</Text>
+        <Text style={[styles.versionText, { color: theme.tabIconDefault }]}>Version 1.0.0</Text>
       </Animated.View>
       </ScrollView>
       <WalkthroughModal 
@@ -291,6 +401,10 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: 'bold',
     marginBottom: 10,
+  },
+  versionText: {
+    fontSize: 14,
+    marginTop: 5,
   },
   inputGroup: {
     marginBottom: 15,
