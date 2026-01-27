@@ -12,7 +12,7 @@
       }
     },
     "production": {
-      "distribution": "store",
+      "distribution": "internal",
       "credentialsSource": "local",
       "android": {
         "buildType": "apk"
