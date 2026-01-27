@@ -94,7 +94,9 @@ export function BMIProgressChart() {
   const padding = Math.max((maxBMI - minBMI) * 0.1, 1);
   const chartMinBMI = minBMI - padding;
   const chartMaxBMI = maxBMI + padding;
-  const bmiRange = chartMaxBMI - chartMinBMI;
+  const bmiRange = chartMaxBMI - chartMinBMI || 1;
+
+  const clampToPercent = (value: number) => Math.min(100, Math.max(0, value));
 
   // BMI categories
   const getBMICategory = (bmi: number) => {
@@ -186,7 +188,7 @@ export function BMIProgressChart() {
               {/* Connecting lines and points */}
               {history.map((entry, index) => {
                 const normalizedBMI = (entry.bmi - chartMinBMI) / bmiRange;
-                const yPosition = (1 - normalizedBMI) * 100;
+                const yPosition = clampToPercent((1 - normalizedBMI) * 100);
 
                 return (
                   <View key={`point-${index}`}>
@@ -194,7 +196,7 @@ export function BMIProgressChart() {
                     {index < history.length - 1 && (
                       <ConnectingLine
                         fromY={yPosition}
-                        toY={((1 - (history[index + 1].bmi - chartMinBMI) / bmiRange) * 100)}
+                        toY={clampToPercent((1 - (history[index + 1].bmi - chartMinBMI) / bmiRange) * 100)}
                         index={index}
                         color={theme.tint}
                       />

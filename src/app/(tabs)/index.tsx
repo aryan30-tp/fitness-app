@@ -46,6 +46,9 @@ export default function HomeScreen() {
   useEffect(() => {
     if (!userProfile || !initialLoadComplete) return;
 
+    // If the user has never logged an update, don't prompt on first login
+    if (!userProfile.lastWeightHeightUpdate) return;
+
     const oneWeekInMs = 7 * 24 * 60 * 60 * 1000;
     const lastUpdate = userProfile.lastWeightHeightUpdate || 0;
     const now = Date.now();
@@ -57,6 +60,9 @@ export default function HomeScreen() {
 
   const handleWeeklyUpdate = async (weight: number, height: number) => {
     if (!userProfile) return;
+
+    // Hide the prompt immediately, then show the alert result
+    setShowWeeklyModal(false);
 
     try {
       await saveUserProfile({
