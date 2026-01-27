@@ -4,6 +4,7 @@ import { View, Text } from '@/components/general/Themed';
 import { StyleSheet } from 'react-native';
 import { getBestSet } from '@/services/setService';
 import Colors from '@/constants/Colors';
+import exercisesList from '@/data/exercises';
 
 type WorkoutExerciseItem = {
   exercise: ExerciseWithSets;
@@ -11,6 +12,8 @@ type WorkoutExerciseItem = {
 
 export default function WorkoutExerciseItem({ exercise }: WorkoutExerciseItem) {
   const bestSet = getBestSet(exercise.sets);
+  const exerciseMetadata = exercisesList.find(ex => ex.name === exercise.name) || {};
+  const usesTime = (exerciseMetadata as any)?.usesTime || false;
 
   return (
     <Card title={exercise.name}>
@@ -30,7 +33,7 @@ export default function WorkoutExerciseItem({ exercise }: WorkoutExerciseItem) {
           <Text style={styles.setIndex}>{index + 1}</Text>
           <Text style={styles.setInfo}>
             {exerciseSet.reps}{' '}
-            {exerciseSet.weight ? `x ${exerciseSet.weight} kg` : 'reps'}
+            {exerciseSet.weight ? `x ${exerciseSet.weight} kg` : usesTime ? 'secs' : 'reps'}
           </Text>
           {exerciseSet.oneRM && (
             <Text style={styles.setOneRm}>

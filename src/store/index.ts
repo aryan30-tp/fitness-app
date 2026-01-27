@@ -144,6 +144,9 @@ export const useWorkouts = create<State & Actions>()(
         return;
       }
 
+      // Import exercises list to check exercise metadata
+      const exercisesList = (await import('@/data/exercises')).default;
+
       // Validate that every set is complete
       const validationErrors: string[] = [];
       currentWorkout.exercises.forEach((exercise) => {
@@ -152,8 +155,22 @@ export const useWorkouts = create<State & Actions>()(
           validationErrors.push(`${exercise.name} - No sets added`);
         }
 
+        // Find exercise metadata to check what fields are required
+        const exerciseMetadata = exercisesList.find(
+          (ex: any) => ex.name === exercise.name
+        ) || {};
+        const requiresWeight = (exerciseMetadata as any)?.requiresWeight !== false;
+
         exercise.sets.forEach((set, index) => {
-          if (!set.reps || set.reps <= 0 || !set.weight || set.weight <= 0) {
+          // Always check reps/time is filled
+          if (!set.reps || set.reps <= 0) {
+            validationErrors.push(
+              `${exercise.name} - Set ${index + 1} is incomplete`
+            );
+          }
+
+          // Only check weight if the exercise requires it
+          if (requiresWeight && (!set.weight || set.weight <= 0)) {
             validationErrors.push(
               `${exercise.name} - Set ${index + 1} is incomplete`
             );

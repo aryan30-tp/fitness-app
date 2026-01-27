@@ -13,6 +13,7 @@ import CustomButton from '@/components/general/CustomButton';
 import { useWorkouts } from '@/store';
 import Colors from '@/constants/Colors';
 import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
+import exercisesList from '@/data/exercises';
 
 type WorkoutListItem = {
   workout: WorkoutWithExercises;
@@ -51,6 +52,8 @@ export default function WorkoutListItem({ workout }: WorkoutListItem) {
 
         {workout.exercises.map((exercise) => {
           const bestSet = getBestSet(exercise.sets);
+          const exerciseMetadata = exercisesList.find(ex => ex.name === exercise.name) || {};
+          const usesTime = (exerciseMetadata as any)?.usesTime || false;
           return (
             <View key={exercise.id} style={styles.row}>
               <Text style={{ color: theme.tabIconDefault }}>
@@ -59,7 +62,7 @@ export default function WorkoutListItem({ workout }: WorkoutListItem) {
               {bestSet && (
                 <Text style={{ color: theme.tabIconDefault }}>
                   {bestSet.reps}{' '}
-                  {bestSet.weight ? `x ${bestSet.weight} kg` : 'reps'}
+                  {bestSet.weight ? `x ${bestSet.weight} kg` : usesTime ? 'secs' : 'reps'}
                 </Text>
               )}
             </View>

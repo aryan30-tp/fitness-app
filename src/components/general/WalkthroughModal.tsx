@@ -91,9 +91,9 @@ function SwipeDemo({ theme }: { theme: any }) {
     opacity: translateX.value < -20 ? 1 : 0,
   }));
 
-  const configs = {
-    workout: { icon: 'barbell' as const, text: 'Workout', color: theme.tint },
-    set: { icon: 'fitness' as const, text: 'Set: 10 reps × 50kg', color: theme.tint },
+  const configs: Record<'workout' | 'set' | 'exercise', { icon: any; text: string; color: any; hint: string }> = {
+    workout: { icon: 'barbell' as const, text: 'Workout', color: theme.tint, hint: 'Swipe Left to Delete' },
+    set: { icon: 'fitness' as const, text: 'Set: 10 reps × 50kg', color: theme.tint, hint: 'Swipe Left to Delete' },
     exercise: { icon: 'close-circle' as const, text: 'Top-Right Finish Button', color: '#22c55e', hint: 'Swipe finish button in exercise screen' },
   };
 
@@ -113,7 +113,7 @@ function SwipeDemo({ theme }: { theme: any }) {
       <View style={styles.swipeHint}>
         <Ionicons name="arrow-back" size={20} color={theme.tint} />
         <Text style={[styles.hintText, { color: theme.tint }]}>
-          {config.hint || 'Swipe Left to Delete'}
+          {config.hint}
         </Text>
       </View>
     </View>
