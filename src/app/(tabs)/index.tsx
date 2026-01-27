@@ -66,6 +66,16 @@ export default function HomeScreen() {
     }
   }, [userProfile, initialLoadComplete]);
 
+  const handleWalkthroughComplete = async () => {
+    if (userProfile) {
+      await saveUserProfile({
+        ...userProfile,
+        hasSeenWalkthrough: true,
+      });
+    }
+    setShowWalkthrough(false);
+  };
+
   const handleWeeklyUpdate = async (weight: number, height: number) => {
     if (!userProfile) return;
 
@@ -94,16 +104,6 @@ export default function HomeScreen() {
       });
     }
     setShowWeeklyModal(false);
-  };
-
-  const handleWalkthroughComplete = async () => {
-    if (userProfile) {
-      await saveUserProfile({
-        ...userProfile,
-        hasSeenWalkthrough: true,
-      });
-    }
-    setShowWalkthrough(false);
   };
 
   const onStartWorkout = async () => {

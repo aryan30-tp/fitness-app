@@ -136,10 +136,6 @@ export default function SettingsScreen() {
         keyboardShouldPersistTaps="handled"
         contentInsetAdjustmentBehavior="automatic"
       >
-      <WalkthroughModal
-        visible={showWalkthrough}
-        onComplete={() => setShowWalkthrough(false)}
-      />
       <CustomAlert
         visible={alertVisible}
         title={alertTitle}
@@ -246,19 +242,20 @@ export default function SettingsScreen() {
       </Animated.View>
 
       {/* Tutorial */}
-      <Animated.View entering={SlideInDown.delay(250).duration(600)} style={styles.section}>
-        <CustomButton 
-          title="Show Tutorial"
-          onPress={() => setShowWalkthrough(true)}
-          type="outline"
-        />
+      <Animated.View entering={SlideInDown.delay(300).duration(600)} style={styles.section}>
+        <Text style={[styles.sectionTitle, { color: theme.text }]}>Tutorial</Text>
+        <CustomButton title="Show Tutorial" onPress={() => setShowWalkthrough(true)} type="outline" />
       </Animated.View>
 
       {/* Reset App */}
-      <Animated.View entering={SlideInDown.delay(300).duration(600)} style={styles.section}>
+      <Animated.View entering={SlideInDown.delay(400).duration(600)} style={styles.section}>
         <CustomButton title="Reset App" onPress={handleResetApp} />
       </Animated.View>
       </ScrollView>
+      <WalkthroughModal 
+        visible={showWalkthrough} 
+        onComplete={() => setShowWalkthrough(false)} 
+      />
     </KeyboardAvoidingView>
   );
 }

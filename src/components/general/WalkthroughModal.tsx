@@ -1,8 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Modal,
   StyleSheet,
-  ScrollView,
   Dimensions,
   TouchableOpacity,
 } from 'react-native';
@@ -11,49 +10,367 @@ import CustomButton from './CustomButton';
 import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
 import Colors from '@/constants/Colors';
 import { Ionicons } from '@expo/vector-icons';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import Animated, {
+  FadeIn,
+  FadeOut,
+  useAnimatedStyle,
+  withRepeat,
+  withSequence,
+  withTiming,
+  useSharedValue,
+  withDelay,
+} from 'react-native-reanimated';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
-type WalkthroughStep = {
+type Step = {
   icon: keyof typeof Ionicons.glyphMap;
   title: string;
-  description: string;
-  highlight: string;
+  subtitle: string;
+  demo: 'swipe' | 'chat' | 'bmi' | 'workout';
 };
 
-const WALKTHROUGH_STEPS: WalkthroughStep[] = [
+const STEPS: Step[] = [
   {
-    icon: 'hand-left',
-    title: 'Welcome to FitYou!',
-    description: 'Your personal fitness companion. Track workouts, get AI-powered suggestions, and monitor your progress.',
-    highlight: 'Let\'s explore the key features',
+    icon: 'fitness',
+    title: 'Track Your Workouts',
+    subtitle: 'Create workouts, add exercises, log sets',
+    demo: 'workout',
   },
   {
     icon: 'swap-horizontal',
-    title: 'Swipe Gestures',
-    description: 'Many items support swipe actions! Swipe left on workouts and exercises to reveal the delete button.',
-    highlight: 'Try swiping on workout items',
+    title: 'Swipe to Delete',
+    subtitle: 'Swipe left on any item to remove it',
+    demo: 'swipe',
   },
   {
     icon: 'chatbubble-ellipses',
-    title: 'AI Chatbot',
-    description: 'Get personalized workout suggestions, nutrition advice, and fitness tips from our AI-powered chatbot.',
-    highlight: 'Ask anything fitness-related',
+    title: 'AI Fitness Coach',
+    subtitle: 'Get personalized workout suggestions',
+    demo: 'chat',
   },
   {
     icon: 'stats-chart',
-    title: 'BMI Tracking',
-    description: 'Monitor your Body Mass Index over time. Update your weight weekly and see your progress visualized.',
-    highlight: 'Track your health journey',
-  },
-  {
-    icon: 'barbell',
-    title: 'Workout Logging',
-    description: 'Start a workout, add exercises, log sets with weight and reps. Your progress is automatically saved.',
-    highlight: 'Build strength consistently',
+    title: 'Track Your Progress',
+    subtitle: 'Monitor BMI and body metrics over time',
+    demo: 'bmi',
   },
 ];
+
+function SwipeDemo({ theme }: { theme: any }) {
+  const translateX = useSharedValue(0);
+  const [demoType, setDemoType] = useState<'workout' | 'set' | 'exercise'>('workout');
+
+  useEffect(() => {
+    const cycle = () => {
+      translateX.value = withSequence(
+        withDelay(500, withTiming(-80, { duration: 600 })),
+        withDelay(800, withTiming(0, { duration: 600 }))
+      );
+    };
+    
+    cycle();
+    
+    const interval = setInterval(() => {
+      setDemoType((prev) => {
+        if (prev === 'workout') return 'set';
+        if (prev === 'set') return 'exercise';
+        return 'workout';
+      });
+      cycle();
+    }, 2500);
+    
+    return () => clearInterval(interval);
+  }, []);
+
+  const itemStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: translateX.value }],
+  }));
+
+  const deleteStyle = useAnimatedStyle(() => ({
+    opacity: translateX.value < -20 ? 1 : 0,
+  }));
+
+  const configs = {
+    workout: { icon: 'barbell' as const, text: 'Workout', color: theme.tint },
+    set: { icon: 'fitness' as const, text: 'Set: 10 reps × 50kg', color: theme.tint },
+    exercise: { icon: 'close-circle' as const, text: 'Top-Right Finish Button', color: '#22c55e', hint: 'Swipe finish button in exercise screen' },
+  };
+
+  const config = configs[demoType];
+
+  return (
+    <View style={styles.demoContainer}>
+      <View style={styles.demoBox}>
+        <Animated.View style={[styles.swipeItem, { backgroundColor: theme.textInputBackground }, itemStyle]}>
+          <Ionicons name={config.icon} size={24} color={config.color} />
+          <Text style={{ color: theme.text, marginLeft: 12 }}>{config.text}</Text>
+        </Animated.View>
+        <Animated.View style={[styles.deleteButton, deleteStyle]}>
+          <Ionicons name="trash" size={24} color="#fff" />
+        </Animated.View>
+      </View>
+      <View style={styles.swipeHint}>
+        <Ionicons name="arrow-back" size={20} color={theme.tint} />
+        <Text style={[styles.hintText, { color: theme.tint }]}>
+          {config.hint || 'Swipe Left to Delete'}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+
+function ChatDemo({ theme }: { theme: any }) {
+  const opacity1 = useSharedValue(0);
+  const opacity2 = useSharedValue(0);
+  const scaleGo = useSharedValue(1);
+  const scaleNo = useSharedValue(1);
+
+  useEffect(() => {
+    opacity1.value = withRepeat(
+      withSequence(
+        withDelay(300, withTiming(1, { duration: 400 })),
+        withDelay(1500, withTiming(1, { duration: 0 })),
+        withTiming(0, { duration: 0 })
+      ),
+      -1,
+      false
+    );
+    opacity2.value = withRepeat(
+      withSequence(
+        withDelay(800, withTiming(1, { duration: 400 })),
+        withDelay(1000, withTiming(1, { duration: 0 })),
+        withTiming(0, { duration: 0 })
+      ),
+      -1,
+      false
+    );
+    scaleGo.value = withRepeat(
+      withSequence(
+        withDelay(200, withTiming(1.05, { duration: 400 })),
+        withTiming(1, { duration: 400 })
+      ),
+      -1,
+      true
+    );
+    scaleNo.value = withRepeat(
+      withSequence(
+        withDelay(600, withTiming(1.05, { duration: 400 })),
+        withTiming(1, { duration: 400 })
+      ),
+      -1,
+      true
+    );
+  }, []);
+
+  const message1Style = useAnimatedStyle(() => ({ opacity: opacity1.value }));
+  const message2Style = useAnimatedStyle(() => ({ opacity: opacity2.value }));
+  const goStyle = useAnimatedStyle(() => ({ transform: [{ scale: scaleGo.value }] }));
+  const noStyle = useAnimatedStyle(() => ({ transform: [{ scale: scaleNo.value }] }));
+
+  return (
+    <View style={styles.demoContainer}>
+      <Animated.View style={[styles.chatBubble, { backgroundColor: theme.tint }, message1Style]}>
+        <Text style={styles.chatText}>Give me a chest workout</Text>
+      </Animated.View>
+      <Animated.View style={[styles.chatBubble, { backgroundColor: theme.textInputBackground, alignSelf: 'flex-start' }, message2Style]}>
+        <Text style={[styles.chatText, { color: theme.text }]}>Here's your plan...</Text>
+      </Animated.View>
+      <View style={styles.chatActionsRow}>
+        <Animated.View style={[styles.chatAction, styles.chatActionGo, goStyle]}>
+          <Ionicons name="play" size={16} color="#fff" />
+          <Text style={styles.chatActionText}>GO</Text>
+          <Text style={styles.chatActionSub}>Use suggested workout</Text>
+        </Animated.View>
+        <Animated.View style={[styles.chatAction, styles.chatActionNo, noStyle]}>
+          <Ionicons name="close" size={16} color="#fff" />
+          <Text style={styles.chatActionText}>NO</Text>
+          <Text style={styles.chatActionSub}>Decline & continue chat</Text>
+        </Animated.View>
+      </View>
+    </View>
+  );
+}
+
+function BMIDemo({ theme }: { theme: any }) {
+  const progress = useSharedValue(0);
+
+  useEffect(() => {
+    progress.value = withRepeat(
+      withSequence(
+        withDelay(300, withTiming(1, { duration: 1500 })),
+        withDelay(800, withTiming(1, { duration: 0 })),
+        withTiming(0, { duration: 0 })
+      ),
+      -1,
+      false
+    );
+  }, []);
+
+  // BMI data points (y positions as percentages, inverted for display)
+  const points = [
+    { x: 0, y: 60 },    // Start higher (lower BMI)
+    { x: 25, y: 40 },   
+    { x: 50, y: 50 },   
+    { x: 75, y: 30 },   
+    { x: 100, y: 25 },  // End lower (higher BMI improvement)
+  ];
+
+  const createPath = (pointsToShow: number) => {
+    let path = `M ${points[0].x} ${points[0].y}`;
+    for (let i = 1; i < pointsToShow; i++) {
+      const curr = points[i];
+      const prev = points[i - 1];
+      const cpx = (prev.x + curr.x) / 2;
+      path += ` Q ${cpx} ${prev.y}, ${curr.x} ${curr.y}`;
+    }
+    return path;
+  };
+
+  return (
+    <View style={styles.demoContainer}>
+      <View style={styles.lineChartContainer}>
+        {/* Grid lines */}
+        {[0, 1, 2, 3, 4].map((i) => (
+          <View key={i} style={[styles.gridLine, { top: `${i * 25}%`, borderColor: theme.tabIconDefault }]} />
+        ))}
+        
+        {/* Animated line */}
+        <View style={styles.svgContainer}>
+          {points.map((point, i) => {
+            const dotOpacity = useSharedValue(0);
+            
+            useEffect(() => {
+              dotOpacity.value = withRepeat(
+                withSequence(
+                  withDelay(300 + i * 300, withTiming(1, { duration: 300 })),
+                  withDelay(800, withTiming(1, { duration: 0 })),
+                  withTiming(0, { duration: 0 })
+                ),
+                -1,
+                false
+              );
+            }, []);
+
+            const dotStyle = useAnimatedStyle(() => ({
+              opacity: dotOpacity.value,
+            }));
+
+            return (
+              <Animated.View
+                key={i}
+                style={[
+                  styles.linePoint,
+                  {
+                    left: `${point.x}%`,
+                    top: `${point.y}%`,
+                    backgroundColor: theme.tint,
+                  },
+                  dotStyle,
+                ]}
+              />
+            );
+          })}
+          
+          {/* Connecting lines */}
+          {points.slice(0, -1).map((point, i) => {
+            const lineOpacity = useSharedValue(0);
+            const lineWidth = useSharedValue(0);
+            
+            useEffect(() => {
+              lineOpacity.value = withRepeat(
+                withSequence(
+                  withDelay(300 + i * 300, withTiming(1, { duration: 100 })),
+                  withDelay(1100, withTiming(1, { duration: 0 })),
+                  withTiming(0, { duration: 0 })
+                ),
+                -1,
+                false
+              );
+              lineWidth.value = withRepeat(
+                withSequence(
+                  withDelay(300 + i * 300, withTiming(1, { duration: 300 })),
+                  withDelay(1100, withTiming(1, { duration: 0 })),
+                  withTiming(0, { duration: 0 })
+                ),
+                -1,
+                false
+              );
+            }, []);
+
+            const lineStyle = useAnimatedStyle(() => ({
+              opacity: lineOpacity.value,
+              transform: [{ scaleX: lineWidth.value }],
+            }));
+
+            const nextPoint = points[i + 1];
+            const length = Math.sqrt(
+              Math.pow((nextPoint.x - point.x), 2) + Math.pow((nextPoint.y - point.y), 2)
+            );
+            const angle = Math.atan2(nextPoint.y - point.y, nextPoint.x - point.x) * (180 / Math.PI);
+
+            return (
+              <Animated.View
+                key={`line-${i}`}
+                style={[
+                  styles.connectingLine,
+                  {
+                    left: `${point.x}%`,
+                    top: `${point.y}%`,
+                    width: `${length}%`,
+                    backgroundColor: theme.tint,
+                    transform: [{ rotate: `${angle}deg` }],
+                  },
+                  lineStyle,
+                ]}
+              />
+            );
+          })}
+        </View>
+        
+        {/* Y-axis labels */}
+        <View style={styles.yAxisLabels}>
+          <Text style={[styles.axisLabel, { color: theme.tabIconDefault }]}>High</Text>
+          <Text style={[styles.axisLabel, { color: theme.tabIconDefault }]}>Low</Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function WorkoutDemo({ theme }: { theme: any }) {
+  const scale = useSharedValue(0);
+
+  useEffect(() => {
+    scale.value = withRepeat(
+      withSequence(
+        withDelay(400, withTiming(1, { duration: 500 })),
+        withDelay(1000, withTiming(1, { duration: 0 })),
+        withTiming(0, { duration: 0 })
+      ),
+      -1,
+      false
+    );
+  }, []);
+
+  const plusStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+    opacity: scale.value,
+  }));
+
+  return (
+    <View style={styles.demoContainer}>
+      <View style={[styles.workoutBox, { backgroundColor: theme.textInputBackground }]}>
+        <Ionicons name="barbell" size={32} color={theme.tint} />
+        <Text style={{ color: theme.text, marginTop: 8 }}>Workout</Text>
+      </View>
+      <Animated.View style={[styles.plusIcon, plusStyle]}>
+        <Ionicons name="add-circle" size={48} color={theme.tint} />
+      </Animated.View>
+    </View>
+  );
+}
 
 type WalkthroughModalProps = {
   visible: boolean;
@@ -65,120 +382,85 @@ export function WalkthroughModal({ visible, onComplete }: WalkthroughModalProps)
   const colorScheme = usePreferredColorScheme();
   const theme = Colors[colorScheme];
 
-  const handleNext = () => {
-    if (currentStep < WALKTHROUGH_STEPS.length - 1) {
-      setCurrentStep(currentStep + 1);
-    } else {
-      onComplete();
+  // Clamp index in case the steps list changes while state persists through HMR
+  useEffect(() => {
+    if (currentStep >= STEPS.length) {
+      setCurrentStep(0);
+    }
+  }, [currentStep]);
+
+  const step = STEPS[Math.min(currentStep, STEPS.length - 1)];
+
+  const renderDemo = () => {
+    switch (step.demo) {
+      case 'swipe':
+        return <SwipeDemo theme={theme} />;
+      case 'chat':
+        return <ChatDemo theme={theme} />;
+      case 'bmi':
+        return <BMIDemo theme={theme} />;
+      case 'workout':
+        return <WorkoutDemo theme={theme} />;
     }
   };
-
-  const handleSkip = () => {
-    onComplete();
-  };
-
-  const handlePrevious = () => {
-    if (currentStep > 0) {
-      setCurrentStep(currentStep - 1);
-    }
-  };
-
-  const step = WALKTHROUGH_STEPS[currentStep];
 
   return (
     <Modal visible={visible} transparent animationType="fade">
       <View style={styles.overlay}>
         <View style={[styles.container, { backgroundColor: theme.background }]}>
-          {/* Skip button */}
-          <TouchableOpacity style={styles.skipButton} onPress={handleSkip}>
+          <TouchableOpacity style={styles.skipButton} onPress={onComplete}>
             <Text style={[styles.skipText, { color: theme.tabIconDefault }]}>Skip</Text>
           </TouchableOpacity>
 
-          {/* Content */}
-          <ScrollView
-            contentContainerStyle={styles.content}
-            showsVerticalScrollIndicator={false}
+          <Animated.View
+            key={currentStep}
+            entering={FadeIn.duration(300)}
+            exiting={FadeOut.duration(200)}
+            style={styles.content}
           >
-            <Animated.View
-              key={currentStep}
-              entering={FadeIn.duration(300)}
-              exiting={FadeOut.duration(200)}
-              style={styles.stepContainer}
-            >
-              {/* Icon */}
+            <View style={[styles.iconCircle, { backgroundColor: theme.tint + '20' }]}>
+              <Ionicons name={step.icon} size={56} color={theme.tint} />
+            </View>
+
+            <Text style={[styles.title, { color: theme.text }]}>{step.title}</Text>
+            <Text style={[styles.subtitle, { color: theme.text }]}>{step.subtitle}</Text>
+
+            {renderDemo()}
+          </Animated.View>
+
+          <View style={styles.dots}>
+            {STEPS.map((_, i) => (
               <View
-                style={[
-                  styles.iconCircle,
-                  {
-                    backgroundColor:
-                      colorScheme === 'dark'
-                        ? 'rgba(255, 107, 53, 0.15)'
-                        : 'rgba(10, 79, 6, 0.15)',
-                  },
-                ]}
-              >
-                <Ionicons name={step.icon} size={64} color={theme.tint} />
-              </View>
-
-              {/* Title */}
-              <Text style={[styles.title, { color: theme.text }]}>{step.title}</Text>
-
-              {/* Description */}
-              <Text style={[styles.description, { color: theme.text }]}>
-                {step.description}
-              </Text>
-
-              {/* Highlight box */}
-              <View
-                style={[
-                  styles.highlightBox,
-                  {
-                    backgroundColor:
-                      colorScheme === 'dark'
-                        ? 'rgba(255, 107, 53, 0.1)'
-                        : 'rgba(10, 79, 6, 0.1)',
-                    borderColor: theme.tint,
-                  },
-                ]}
-              >
-                <Ionicons name="bulb" size={20} color={theme.tint} />
-                <Text style={[styles.highlightText, { color: theme.tint }]}>
-                  {step.highlight}
-                </Text>
-              </View>
-            </Animated.View>
-          </ScrollView>
-
-          {/* Progress dots */}
-          <View style={styles.dotsContainer}>
-            {WALKTHROUGH_STEPS.map((_, index) => (
-              <View
-                key={index}
+                key={i}
                 style={[
                   styles.dot,
                   {
-                    backgroundColor:
-                      index === currentStep ? theme.tint : theme.tabIconDefault,
-                    opacity: index === currentStep ? 1 : 0.3,
+                    backgroundColor: i === currentStep ? theme.tint : theme.tabIconDefault,
+                    opacity: i === currentStep ? 1 : 0.3,
                   },
                 ]}
               />
             ))}
           </View>
 
-          {/* Navigation buttons */}
-          <View style={styles.buttonContainer}>
+          <View style={styles.buttons}>
             {currentStep > 0 && (
               <CustomButton
-                title="Previous"
-                onPress={handlePrevious}
+                title="Back"
+                onPress={() => setCurrentStep(currentStep - 1)}
                 type="outline"
                 style={styles.button}
               />
             )}
             <CustomButton
-              title={currentStep === WALKTHROUGH_STEPS.length - 1 ? 'Get Started' : 'Next'}
-              onPress={handleNext}
+              title={currentStep === STEPS.length - 1 ? 'Get Started' : 'Next'}
+              onPress={() => {
+                if (currentStep === STEPS.length - 1) {
+                  onComplete();
+                } else {
+                  setCurrentStep(currentStep + 1);
+                }
+              }}
               style={styles.button}
             />
           </View>
@@ -191,14 +473,14 @@ export function WalkthroughModal({ visible, onComplete }: WalkthroughModalProps)
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    backgroundColor: 'rgba(0, 0, 0, 0.8)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
   },
   container: {
     width: '100%',
-    maxWidth: 500,
+    maxWidth: 450,
     borderRadius: 24,
     padding: 24,
     shadowColor: '#000',
@@ -210,6 +492,7 @@ const styles = StyleSheet.create({
   skipButton: {
     alignSelf: 'flex-end',
     padding: 8,
+    marginBottom: 8,
   },
   skipText: {
     fontSize: 16,
@@ -217,16 +500,12 @@ const styles = StyleSheet.create({
   },
   content: {
     alignItems: 'center',
-    paddingVertical: 20,
-  },
-  stepContainer: {
-    alignItems: 'center',
-    width: '100%',
+    minHeight: 400,
   },
   iconCircle: {
-    width: 140,
-    height: 140,
-    borderRadius: 70,
+    width: 120,
+    height: 120,
+    borderRadius: 60,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 24,
@@ -235,31 +514,177 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: 'bold',
     textAlign: 'center',
-    marginBottom: 16,
+    marginBottom: 8,
   },
-  description: {
+  subtitle: {
     fontSize: 16,
     textAlign: 'center',
-    lineHeight: 24,
-    opacity: 0.8,
-    marginBottom: 24,
-    paddingHorizontal: 20,
+    opacity: 0.7,
+    marginBottom: 32,
   },
-  highlightBox: {
+  demoContainer: {
+    width: '100%',
+    minHeight: 180,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  demoBox: {
+    width: '80%',
+    height: 60,
+    position: 'relative',
+    overflow: 'hidden',
+    borderRadius: 12,
+  },
+  swipeItem: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    height: 60,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    padding: 16,
+    paddingHorizontal: 16,
     borderRadius: 12,
-    borderWidth: 2,
-    marginTop: 8,
   },
-  highlightText: {
-    fontSize: 15,
+  deleteButton: {
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    bottom: 0,
+    width: 80,
+    backgroundColor: '#ef4444',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderTopRightRadius: 12,
+    borderBottomRightRadius: 12,
+  },
+  swipeHint: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 16,
+  },
+  hintText: {
+    fontSize: 14,
     fontWeight: '600',
-    flex: 1,
   },
-  dotsContainer: {
+  chatBubble: {
+    padding: 12,
+    borderRadius: 16,
+    marginVertical: 6,
+    maxWidth: '70%',
+    alignSelf: 'flex-end',
+  },
+  chatText: {
+    color: '#fff',
+    fontSize: 14,
+  },
+  chatActionsRow: {
+    flexDirection: 'row',
+    width: '100%',
+    justifyContent: 'space-between',
+    marginTop: 12,
+    gap: 12,
+  },
+  chatAction: {
+    flex: 1,
+    padding: 12,
+    borderRadius: 12,
+    alignItems: 'flex-start',
+    gap: 4,
+  },
+  chatActionGo: {
+    backgroundColor: '#22c55e',
+  },
+  chatActionNo: {
+    backgroundColor: '#ef4444',
+  },
+  chatActionText: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 14,
+  },
+  chatActionSub: {
+    color: '#fff',
+    opacity: 0.8,
+    fontSize: 12,
+  },
+  chartContainer: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-around',
+    width: '80%',
+    height: 120,
+    gap: 8,
+  },
+  barWrapper: {
+    flex: 1,
+    height: '100%',
+    justifyContent: 'flex-end',
+  },
+  chartBar: {
+    width: '100%',
+    borderTopLeftRadius: 4,
+    borderTopRightRadius: 4,
+  },
+  lineChartContainer: {
+    width: '85%',
+    height: 140,
+    position: 'relative',
+    paddingVertical: 10,
+  },
+  gridLine: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    height: 1,
+    borderTopWidth: 1,
+    borderStyle: 'dashed',
+    opacity: 0.2,
+  },
+  svgContainer: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 10,
+    bottom: 10,
+  },
+  linePoint: {
+    position: 'absolute',
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginLeft: -4,
+    marginTop: -4,
+  },
+  connectingLine: {
+    position: 'absolute',
+    height: 2,
+    transformOrigin: 'left center',
+  },
+  yAxisLabels: {
+    position: 'absolute',
+    left: -40,
+    top: 10,
+    bottom: 10,
+    justifyContent: 'space-between',
+  },
+  axisLabel: {
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  workoutBox: {
+    width: 100,
+    height: 100,
+    borderRadius: 16,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  plusIcon: {
+    position: 'absolute',
+    top: '50%',
+    right: '20%',
+  },
+  dots: {
     flexDirection: 'row',
     justifyContent: 'center',
     gap: 8,
@@ -271,10 +696,9 @@ const styles = StyleSheet.create({
     height: 8,
     borderRadius: 4,
   },
-  buttonContainer: {
+  buttons: {
     flexDirection: 'row',
     gap: 12,
-    marginTop: 8,
   },
   button: {
     flex: 1,

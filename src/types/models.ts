@@ -33,7 +33,7 @@ export type UserProfile = {
   weight: number;
   goal: 'cutting' | 'bulking';
   lastWeightHeightUpdate?: number; // Timestamp of last weight/height update
-  hasSeenWalkthrough?: boolean; // Whether user has completed the tutorial walkthrough
+  hasSeenWalkthrough?: boolean; // Whether user has completed the tutorial
 };
 
 export type WorkoutSuggestion = {
