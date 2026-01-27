@@ -13,8 +13,9 @@
     },
     "production": {
       "distribution": "store",
+      "credentialsSource": "local",
       "android": {
-        "buildType": "app-bundle"
+        "buildType": "apk"
       }
     }
   },
