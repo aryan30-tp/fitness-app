@@ -15,6 +15,7 @@ import Animated, {
   withTiming,
   useSharedValue,
   withDelay,
+  SharedValue,
 } from 'react-native-reanimated';
 
 import Colors from '@/constants/Colors';
@@ -30,7 +31,7 @@ type Step = {
   icon: keyof typeof Ionicons.glyphMap;
   title: string;
   subtitle: string;
-  demo: 'swipe' | 'chat' | 'bmi' | 'workout';
+  demo: 'swipe' | 'chat' | 'bmi' | 'workout' | 'analytics' | 'calendar' | 'recovery';
 };
 
 const STEPS: Step[] = [
@@ -57,6 +58,24 @@ const STEPS: Step[] = [
     title: 'Track Your Progress',
     subtitle: 'Monitor BMI and body metrics over time',
     demo: 'bmi',
+  },
+  {
+    icon: 'bar-chart',
+    title: 'Workout Analytics',
+    subtitle: 'View volume trends and personal records',
+    demo: 'analytics',
+  },
+  {
+    icon: 'calendar',
+    title: 'Calendar View',
+    subtitle: 'See your workout history with a heatmap',
+    demo: 'calendar',
+  },
+  {
+    icon: 'heart-circle',
+    title: 'Recovery Tracking',
+    subtitle: 'Log sleep, energy, and soreness levels',
+    demo: 'recovery',
   },
 ];
 
@@ -375,6 +394,188 @@ function WorkoutDemo({ theme }: { theme: ThemeColors }) {
   );
 }
 
+function AnalyticsDemo({ theme }: { theme: ThemeColors }) {
+  const bar1Height = useSharedValue(0.4);
+  const bar2Height = useSharedValue(0.6);
+  const bar3Height = useSharedValue(0.5);
+  const bar4Height = useSharedValue(0.8);
+  const bar5Height = useSharedValue(0.7);
+
+  useEffect(() => {
+    const animateBar = (sharedValue: any, delayMs: number, finalHeight: number) => {
+      sharedValue.value = withRepeat(
+        withSequence(
+          withDelay(delayMs, withTiming(finalHeight, { duration: 600 })),
+          withDelay(1000, withTiming(finalHeight, { duration: 0 })),
+          withTiming(0.3, { duration: 0 })
+        ),
+        -1,
+        false
+      );
+    };
+
+    animateBar(bar1Height, 100, 0.4);
+    animateBar(bar2Height, 200, 0.6);
+    animateBar(bar3Height, 300, 0.5);
+    animateBar(bar4Height, 400, 0.8);
+    animateBar(bar5Height, 500, 0.7);
+  }, [bar1Height, bar2Height, bar3Height, bar4Height, bar5Height]);
+
+  const createBarStyle = (sharedValue: any) => {
+    return useAnimatedStyle(() => ({
+      height: `${sharedValue.value * 100}%`,
+    }));
+  };
+
+  return (
+    <View style={styles.demoContainer}>
+      <View style={styles.analyticsChart}>
+        <View style={styles.barsContainer}>
+          {[bar1Height, bar2Height, bar3Height, bar4Height, bar5Height].map((bar, i) => (
+            <Animated.View
+              key={i}
+              style={[
+                styles.bar,
+                { backgroundColor: theme.tint },
+                createBarStyle(bar),
+              ]}
+            />
+          ))}
+        </View>
+        <View style={styles.analyticsLabel}>
+          <Text style={[styles.analyticsLabelText, { color: theme.tabIconDefault }]}>Volume Trend</Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function CalendarDemo({ theme }: { theme: ThemeColors }) {
+  const cellAnimations = useSharedValue<number[]>([0, 0, 0, 0, 0, 0, 0]);
+
+  useEffect(() => {
+    const newAnimations = Array(7).fill(0);
+    for (let i = 0; i < 7; i++) {
+      const startTime = 100 + i * 100;
+      newAnimations[i] = withRepeat(
+        withSequence(
+          withDelay(startTime, withTiming(1, { duration: 300 })),
+          withDelay(1100, withTiming(1, { duration: 0 })),
+          withTiming(0, { duration: 0 })
+        ),
+        -1,
+        false
+      );
+    }
+    cellAnimations.value = newAnimations;
+  }, [cellAnimations]);
+
+  return (
+    <View style={styles.demoContainer}>
+      <View style={styles.calendarGrid}>
+        {[0, 1, 2, 3, 4, 5, 6].map((i) => {
+          const opacity = useSharedValue(cellAnimations.value[i] ?? 0);
+          const cellOpacityStyle = useAnimatedStyle(() => ({
+            opacity: opacity.value === undefined ? 0.3 : opacity.value > 0 ? 1 : 0.3,
+          }));
+
+          const intensity = [2, 3, 1, 3, 2, 0, 2][i];
+          const colors = ['#f0f0f0', '#c8e6c9', '#66bb6a', '#2e7d32'];
+          const bgColor = colors[Math.min(intensity, 3)];
+
+          return (
+            <Animated.View
+              key={i}
+              style={[
+                styles.calendarCell,
+                { backgroundColor: bgColor },
+                cellOpacityStyle,
+              ]}
+            >
+              <Text style={{ fontSize: 10, color: intensity === 0 ? theme.tabIconDefault : '#fff' }}>
+                {i + 1}
+              </Text>
+            </Animated.View>
+          );
+        })}
+      </View>
+      <View style={styles.calendarLegend}>
+        <Text style={[styles.calendarLegendText, { color: theme.tabIconDefault }]}>Mon-Sun Workouts</Text>
+      </View>
+    </View>
+  );
+}
+
+function RecoveryDemo({ theme }: { theme: ThemeColors }) {
+  const sleepValue = useSharedValue(0.7);
+  const energyValue = useSharedValue(0.6);
+  const sorenessValue = useSharedValue(0.5);
+
+  useEffect(() => {
+    sleepValue.value = withRepeat(
+      withSequence(
+        withDelay(100, withTiming(0.75, { duration: 800 })),
+        withDelay(900, withTiming(0.7, { duration: 0 })),
+        withTiming(0.4, { duration: 0 })
+      ),
+      -1,
+      false
+    );
+
+    energyValue.value = withRepeat(
+      withSequence(
+        withDelay(300, withTiming(0.65, { duration: 800 })),
+        withDelay(700, withTiming(0.6, { duration: 0 })),
+        withTiming(0.3, { duration: 0 })
+      ),
+      -1,
+      false
+    );
+
+    sorenessValue.value = withRepeat(
+      withSequence(
+        withDelay(500, withTiming(0.55, { duration: 800 })),
+        withDelay(500, withTiming(0.5, { duration: 0 })),
+        withTiming(0.2, { duration: 0 })
+      ),
+      -1,
+      false
+    );
+  }, [sleepValue, energyValue, sorenessValue]);
+
+  const sleepStyle = useAnimatedStyle(() => ({
+    height: `${sleepValue.value * 100}%`,
+  }));
+
+  const energyStyle = useAnimatedStyle(() => ({
+    height: `${energyValue.value * 100}%`,
+  }));
+
+  const sorenessStyle = useAnimatedStyle(() => ({
+    height: `${sorenessValue.value * 100}%`,
+  }));
+
+  return (
+    <View style={styles.demoContainer}>
+      <View style={styles.recoveryChart}>
+        <View style={styles.recoveryBar}>
+          <Animated.View style={[styles.recoveryFill, { backgroundColor: '#2196F3' }, sleepStyle]} />
+          <Text style={styles.recoveryLabel}>😴</Text>
+        </View>
+        <View style={styles.recoveryBar}>
+          <Animated.View style={[styles.recoveryFill, { backgroundColor: '#4CAF50' }, energyStyle]} />
+          <Text style={styles.recoveryLabel}>⚡</Text>
+        </View>
+        <View style={styles.recoveryBar}>
+          <Animated.View style={[styles.recoveryFill, { backgroundColor: '#FF9800' }, sorenessStyle]} />
+          <Text style={styles.recoveryLabel}>💪</Text>
+        </View>
+      </View>
+      <Text style={[styles.recoveryTitle, { color: theme.tabIconDefault }]}>Sleep • Energy • Soreness</Text>
+    </View>
+  );
+}
+
 type WalkthroughModalProps = {
   visible: boolean;
   onComplete: () => void;
@@ -404,6 +605,12 @@ export function WalkthroughModal({ visible, onComplete }: WalkthroughModalProps)
         return <BMIDemo theme={theme} />;
       case 'workout':
         return <WorkoutDemo theme={theme} />;
+      case 'analytics':
+        return <AnalyticsDemo theme={theme} />;
+      case 'calendar':
+        return <CalendarDemo theme={theme} />;
+      case 'recovery':
+        return <RecoveryDemo theme={theme} />;
     }
   };
 
@@ -668,6 +875,84 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: '50%',
     right: '20%',
+  },
+  analyticsChart: {
+    width: '100%',
+    height: 160,
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  barsContainer: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-around',
+    width: '100%',
+    height: 120,
+    paddingHorizontal: 8,
+  },
+  bar: {
+    width: '15%',
+    borderRadius: 4,
+    minHeight: 20,
+  },
+  analyticsLabel: {
+    marginTop: 12,
+  },
+  analyticsLabelText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  calendarGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    width: '100%',
+    gap: 8,
+    paddingHorizontal: 20,
+  },
+  calendarCell: {
+    width: '12%',
+    aspectRatio: 1,
+    borderRadius: 6,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  calendarLegend: {
+    marginTop: 16,
+  },
+  calendarLegendText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  recoveryChart: {
+    width: '100%',
+    height: 140,
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-around',
+    paddingHorizontal: 20,
+  },
+  recoveryBar: {
+    width: '20%',
+    height: 120,
+    backgroundColor: '#f0f0f0',
+    borderRadius: 8,
+    overflow: 'hidden',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 4,
+  },
+  recoveryFill: {
+    width: '100%',
+    borderRadius: 4,
+  },
+  recoveryLabel: {
+    fontSize: 20,
+  },
+  recoveryTitle: {
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: 12,
   },
   dots: {
     flexDirection: 'row',

@@ -1,4 +1,4 @@
-import { useState, useCallback, memo } from 'react';
+import { useState, useCallback, memo, useRef, useEffect } from 'react';
 import { StyleSheet } from 'react-native';
 // TODO: In newer version of GH, import the Reanimated version
 // import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
@@ -28,25 +28,53 @@ function SetItemComponent({ index, set, usesTime = false, requiresWeight = true 
   const updateExerciseSet = useWorkouts((state) => state.updateExerciseSet);
   const deleteSet = useWorkouts((state) => state.deleteSet);
 
-  const handleWeightChange = useCallback(async (newWeight: string) => {
-    setWeight(newWeight);
+  const weightTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const repsTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (weightTimeoutRef.current) clearTimeout(weightTimeoutRef.current);
+      if (repsTimeoutRef.current) clearTimeout(repsTimeoutRef.current);
+    };
   }, []);
 
-  const handleWeightBlur = useCallback(async () => {
-    if (weight.trim()) {
-      await updateExerciseSet(set.id, { weight: parseFloat(weight) });
+  const handleWeightChange = useCallback(async (newWeight: string) => {
+    setWeight(newWeight);
+    
+    // Clear previous timeout
+    if (weightTimeoutRef.current) {
+      clearTimeout(weightTimeoutRef.current);
     }
-  }, [weight, set.id, updateExerciseSet]);
+    
+    // Auto-save after 800ms of no typing
+    if (newWeight.trim()) {
+      weightTimeoutRef.current = setTimeout(async () => {
+        const parsedWeight = parseFloat(newWeight);
+        if (!isNaN(parsedWeight)) {
+          await updateExerciseSet(set.id, { weight: parsedWeight });
+        }
+      }, 800);
+    }
+  }, [set.id, updateExerciseSet]);
 
   const handleRepsChange = useCallback(async (newReps: string) => {
     setReps(newReps);
-  }, []);
-
-  const handleRepsBlur = useCallback(async () => {
-    if (reps.trim()) {
-      await updateExerciseSet(set.id, { reps: parseInt(reps) });
+    
+    // Clear previous timeout
+    if (repsTimeoutRef.current) {
+      clearTimeout(repsTimeoutRef.current);
     }
-  }, [reps, set.id, updateExerciseSet]);
+    
+    // Auto-save after 800ms of no typing
+    if (newReps.trim()) {
+      repsTimeoutRef.current = setTimeout(async () => {
+        const parsedReps = parseInt(newReps);
+        if (!isNaN(parsedReps)) {
+          await updateExerciseSet(set.id, { reps: parsedReps });
+        }
+      }, 800);
+    }
+  }, [set.id, updateExerciseSet]);
 
   const handleDelete = useCallback(async () => {
     await deleteSet(set.id);
@@ -73,7 +101,6 @@ function SetItemComponent({ index, set, usesTime = false, requiresWeight = true 
             placeholderTextColor="#999"
             value={weight}
             onChangeText={handleWeightChange}
-            onEndEditing={handleWeightBlur}
             style={styles.input}
             keyboardType="numeric"
           />
@@ -84,7 +111,6 @@ function SetItemComponent({ index, set, usesTime = false, requiresWeight = true 
           placeholderTextColor="#999"
           value={reps}
           onChangeText={handleRepsChange}
-          onEndEditing={handleRepsBlur}
           style={styles.input}
           keyboardType="numeric"
         />

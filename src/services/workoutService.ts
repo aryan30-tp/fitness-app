@@ -1,6 +1,7 @@
 import * as Crypto from 'expo-crypto';
 
 import { getExercises } from '@/db/exercises';
+import { getPersonalRecordForExercise, savePersonalRecord } from '@/db/personalRecords';
 import {
   getCurrentWorkout,
   getWorkouts,
@@ -55,10 +56,53 @@ export const finishWorkout = async (workout: WorkoutWithExercises) => {
 
     await saveWorkout(finishedWorkout);
 
+    // Check and save Personal Records
+    await checkAndSavePersonalRecords(finishedWorkout);
+
     return finishedWorkout;
   } catch (error) {
     console.error('Error finishing workout:', error);
     throw error;
+  }
+};
+
+const checkAndSavePersonalRecords = async (workout: WorkoutWithExercises) => {
+  try {
+    for (const exercise of workout.exercises) {
+      if (exercise.sets.length === 0) continue;
+
+      // Find the best set (highest weight * reps OR just highest weight)
+      let bestSet = exercise.sets[0];
+      let bestScore = (bestSet.weight || 0) * (bestSet.reps || 0);
+
+      for (const set of exercise.sets) {
+        const score = (set.weight || 0) * (set.reps || 0);
+        if (score > bestScore) {
+          bestScore = score;
+          bestSet = set;
+        }
+      }
+
+      // Get existing PR for this exercise
+      const existingPR = await getPersonalRecordForExercise(exercise.name);
+
+      // Check if this is a new PR
+      const isNewPR = !existingPR || 
+        (bestSet.weight && bestSet.weight > (existingPR.max_weight || 0));
+
+      if (isNewPR && bestSet.weight && bestSet.reps) {
+        await savePersonalRecord(
+          Crypto.randomUUID(),
+          exercise.name,
+          bestSet.weight,
+          bestSet.reps,
+          new Date().toISOString()
+        );
+      }
+    }
+  } catch (error) {
+    console.error('Error checking personal records:', error);
+    // Don't throw - PRs are nice-to-have, don't fail workout save
   }
 };
 

@@ -80,6 +80,33 @@ const createCustomMuscleGroupsTableQuery = `
     name TEXT NOT NULL UNIQUE
   );`;
 
+const createPersonalRecordsTableQuery = `
+  CREATE TABLE IF NOT EXISTS personal_records (
+    id TEXT PRIMARY KEY,
+    exercise_name TEXT NOT NULL,
+    max_weight REAL,
+    max_reps INTEGER,
+    recorded_date TEXT NOT NULL
+  );`;
+
+const createWorkoutTemplatesTableQuery = `
+  CREATE TABLE IF NOT EXISTS workout_templates (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    exercises_json TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );`;
+
+const createRecoveryLogsTableQuery = `
+  CREATE TABLE IF NOT EXISTS recovery_logs (
+    id TEXT PRIMARY KEY,
+    log_date TEXT NOT NULL UNIQUE,
+    sleep_hours REAL,
+    energy_level INTEGER,
+    soreness_level INTEGER,
+    created_at TEXT NOT NULL
+  );`;
+
 export const getDB = async (): Promise<SQLite.SQLiteDatabase> => {
   if (db) {
     return db;
@@ -105,6 +132,9 @@ export const getDB = async (): Promise<SQLite.SQLiteDatabase> => {
         await newDb.execAsync(createWeightHistoryTableQuery);
         await newDb.execAsync(createCustomExercisesTableQuery);
         await newDb.execAsync(createCustomMuscleGroupsTableQuery);
+        await newDb.execAsync(createPersonalRecordsTableQuery);
+        await newDb.execAsync(createWorkoutTemplatesTableQuery);
+        await newDb.execAsync(createRecoveryLogsTableQuery);
 
         // --- Database Migrations ---
         // Check if 'bot_response_content' column exists in 'chat_messages'

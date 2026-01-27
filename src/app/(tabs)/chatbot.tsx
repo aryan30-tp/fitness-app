@@ -15,6 +15,9 @@ import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
 import { generateWorkoutSuggestion, cancelGenerateRequest } from '@/services/geminiService';
 import { useProfile, useWorkouts, useChat } from '@/store'; // Add useChat
 import { WorkoutSuggestion, Message, BotResponseContent } from '@/types/models'; // This should be the only import
+import { getAllPersonalRecords } from '@/db/personalRecords';
+import { getRecoveryLogsForDateRange } from '@/db/recoveryLogs';
+import { getWeightHistory } from '@/db/weightHistory';
 
 
 export default function ChatbotScreen() {
@@ -22,6 +25,7 @@ export default function ChatbotScreen() {
   const theme = Colors[colorScheme];
 
   const { userProfile } = useProfile();
+  const workouts = useWorkouts((state) => state.workouts);
   const startWorkoutWithExercises = useWorkouts((state) => state.startWorkoutWithExercises);
 
   const {
@@ -40,8 +44,34 @@ export default function ChatbotScreen() {
   const [workoutSuggestion, setWorkoutSuggestion] = useState<WorkoutSuggestion | null>(null);
   const [showActionButtons, setShowActionButtons] = useState(false);
   const [isChatHistoryModalVisible, setIsChatHistoryModalVisible] = useState(false); // For chat history modal
+  const [appData, setAppData] = useState<{ personalRecords: any[]; recoveryLogs: any[]; weightHistory: any[] } | null>(null);
 
   const navigation = useNavigation(); // Import useNavigation
+
+  // Load app data on mount
+  useEffect(() => {
+    const loadAppData = async () => {
+      try {
+        const prs = await getAllPersonalRecords();
+        const today = new Date().toISOString().split('T')[0];
+        const sixtyDaysAgo = new Date(new Date().getTime() - 60 * 24 * 60 * 60 * 1000)
+          .toISOString()
+          .split('T')[0];
+        const recovery = await getRecoveryLogsForDateRange(sixtyDaysAgo, today);
+        const weight = await getWeightHistory();
+
+        setAppData({
+          personalRecords: prs,
+          recoveryLogs: recovery,
+          weightHistory: weight,
+        });
+      } catch (error) {
+        console.error('Failed to load app data for AI context:', error);
+      }
+    };
+
+    loadAppData();
+  }, []);
 
   // Use navigation.setOptions to pass a function to the headerRight
   useLayoutEffect(() => {
@@ -79,6 +109,106 @@ export default function ChatbotScreen() {
 
   const flatListRef = useRef<FlatList>(null);
 
+  const buildAIContextPrompt = (userPrompt: string): string => {
+    if (!userProfile) return userPrompt;
+
+    // Calculate stats from workouts
+    const totalWorkouts = workouts.length;
+    const thisWeekWorkouts = workouts.filter((w) => {
+      const workoutDate = new Date(w.createdAt);
+      const sevenDaysAgo = new Date(new Date().getTime() - 7 * 24 * 60 * 60 * 1000);
+      return workoutDate >= sevenDaysAgo;
+    }).length;
+
+    // Calculate total volume
+    let totalVolume = 0;
+    workouts.forEach((workout) => {
+      if (workout.exercises && Array.isArray(workout.exercises)) {
+        workout.exercises.forEach((exercise) => {
+          if (exercise.sets && Array.isArray(exercise.sets)) {
+            exercise.sets.forEach((set) => {
+              const weight = parseFloat(String(set.weight ?? 0)) || 0;
+              const reps = parseFloat(String(set.reps ?? 0)) || 0;
+              totalVolume += weight * reps;
+            });
+          }
+        });
+      }
+    });
+
+    // Get latest weight from history
+    const latestWeight = appData?.weightHistory?.[0]?.weight || userProfile.weight;
+    const latestWeightDate = appData?.weightHistory?.[0]?.date;
+
+    // Get latest recovery data
+    const latestRecovery = appData?.recoveryLogs?.[appData.recoveryLogs.length - 1];
+
+    // Build detailed context
+    const contextData = [
+      `User Profile:`,
+      `- Height: ${userProfile.height} cm`,
+      `- Weight: ${latestWeight} kg${latestWeightDate ? ` (as of ${latestWeightDate})` : ''}`,
+      `- Goal: ${userProfile.goal}`,
+      ``,
+      `Workout History:`,
+      `- Total workouts: ${totalWorkouts}`,
+      `- Workouts this week: ${thisWeekWorkouts}`,
+      `- Total volume lifted: ${(totalVolume / 1000).toFixed(1)}K units`,
+      ``,
+    ].join('\n');
+
+    let fullContext = contextData;
+
+    if (appData?.personalRecords && appData.personalRecords.length > 0) {
+      const topPRs = appData.personalRecords.slice(0, 5);
+      fullContext += `Personal Records:\n`;
+      topPRs.forEach((pr) => {
+        fullContext += `- ${pr.exercise_name}: ${pr.weight}kg x ${pr.reps} reps\n`;
+      });
+      fullContext += `\n`;
+    }
+
+    if (latestRecovery) {
+      fullContext += `Latest Recovery Data:\n`;
+      fullContext += `- Sleep: ${latestRecovery.sleep_hours}h\n`;
+      fullContext += `- Energy Level: ${latestRecovery.energy_level}/10\n`;
+      fullContext += `- Muscle Soreness: ${latestRecovery.soreness_level}/10\n`;
+      fullContext += `\n`;
+    }
+
+    if (appData?.weightHistory && appData.weightHistory.length > 1) {
+      const firstWeight = appData.weightHistory[appData.weightHistory.length - 1]?.weight || 0;
+      const lastWeight = appData.weightHistory[0]?.weight || firstWeight;
+      const weightChange = lastWeight - firstWeight;
+      fullContext += `Weight Progress: ${weightChange > 0 ? '+' : ''}${weightChange.toFixed(1)}kg over ${appData.weightHistory.length} entries\n`;
+      fullContext += `\n`;
+    }
+
+    return `You are a friendly, knowledgeable fitness coach with detailed knowledge of this user's progress.
+
+${fullContext}
+STEP 1: Decide if the user explicitly wants a WORKOUT PLAN or not.
+- If they clearly ask for a workout, training plan, routine, program, split, or specific exercises, generate a workout plan in JSON (see format below).
+- If they ask about diet, nutrition, recovery, lifestyle, or general questions, respond conversationally in plain text (no JSON, no code fences).
+- If they ask something non-fitness, answer briefly and politely in plain text.
+
+WORKOUT RESPONSE FORMAT (only when they asked for a workout):
+Wrap the JSON in \`\`\`json ... \`\`\` so it can be parsed. Use keys:
+{
+  "introMessage": string,
+  "workoutPlan": [ { "name": string, "sets": number, "reps": string, "weight": string } ],
+  "explanationAfterTable": string,
+  "outroMessage": string
+}
+Keep it concise: 3-4 exercises with sets/reps/weight guidance.
+
+NON-WORKOUT RESPONSES:
+- Answer in friendly, helpful natural language using the user's data above to personalize your response.
+- No JSON, no code fences, no tables. Keep it short and actionable.
+
+User request: "${userPrompt.replace(/"/g, '\\"')}"`;
+  };
+
   const sendMessageToGemini = async (prompt: string) => {
     setIsLoading(true);
     
@@ -101,28 +231,7 @@ export default function ChatbotScreen() {
         throw new Error("User profile not loaded. Cannot generate workout.");
       }
 
-      const fullPrompt = `You are a friendly, knowledgeable fitness coach. The user's profile is: Height ${userProfile.height} cm, Weight ${userProfile.weight} kg, Goal ${userProfile.goal.replace(/"/g, '\\"')}.
-
-      STEP 1: Decide if the user explicitly wants a WORKOUT PLAN or not.
-      - If they clearly ask for a workout, training plan, routine, program, split, or specific exercises, generate a workout plan in JSON (see format below).
-      - If they ask about diet, nutrition, recovery, lifestyle, or general questions, respond conversationally in plain text (no JSON, no code fences).
-      - If they ask something non-fitness, answer briefly and politely in plain text.
-
-      WORKOUT RESPONSE FORMAT (only when they asked for a workout):
-      Wrap the JSON in \`\`\`json ... \`\`\` so it can be parsed. Use keys:
-      {
-        "introMessage": string,
-        "workoutPlan": [ { "name": string, "sets": number, "reps": string, "weight": string } ],
-        "explanationAfterTable": string,
-        "outroMessage": string
-      }
-      Keep it concise: 3-4 exercises with sets/reps/weight guidance.
-
-      NON-WORKOUT RESPONSES:
-      - Answer in friendly, helpful natural language.
-      - No JSON, no code fences, no tables. Keep it short and actionable.
-
-      User request: "${prompt.replace(/"/g, '\\"')}"`;
+      const fullPrompt = buildAIContextPrompt(sanitizedPrompt);
 
       const geminiResponse = await generateWorkoutSuggestion(fullPrompt);
 

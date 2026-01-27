@@ -339,19 +339,21 @@ export const useWorkouts = create<State & Actions>()(
           if (!state.currentWorkout) {
             return;
           }
-          const exercise = state.currentWorkout.exercises.find((exercise) =>
-            exercise.sets.some((set) => set.id === setId)
+          // Find and remove the set
+          const exerciseIndex = state.currentWorkout.exercises.findIndex((ex) =>
+            ex.sets.some((s) => s.id === setId)
           );
-          if (!exercise) {
+          
+          if (exerciseIndex === -1) {
             return;
           }
+
+          const exercise = state.currentWorkout.exercises[exerciseIndex];
           exercise.sets = exercise.sets.filter((set) => set.id !== setId);
 
+          // If exercise has no sets left, remove it
           if (exercise.sets.length === 0) {
-            // that was the last set
-            state.currentWorkout.exercises = state.currentWorkout.exercises.filter(
-              (ex) => ex.id !== exercise.id
-            );
+            state.currentWorkout.exercises.splice(exerciseIndex, 1);
           }
         });
       } catch (error) {

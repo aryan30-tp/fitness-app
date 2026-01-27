@@ -132,6 +132,9 @@ export default function SettingsScreen() {
         await db.runAsync('DELETE FROM weight_history');
         await db.runAsync('DELETE FROM custom_exercises');
         await db.runAsync('DELETE FROM custom_muscle_groups');
+        await db.runAsync('DELETE FROM personal_records');
+        await db.runAsync('DELETE FROM workout_templates');
+        await db.runAsync('DELETE FROM recovery_logs');
 
         await deleteUserProfile();
         await deleteAllChatHistory();
@@ -360,6 +363,7 @@ export default function SettingsScreen() {
       <Animated.View entering={SlideInDown.delay(500).duration(600)} style={[styles.section, { alignItems: 'center' }]}>
         <Text style={[styles.sectionTitle, { color: theme.text }]}>About</Text>
         <Text style={[styles.versionText, { color: theme.tabIconDefault }]}>Version 1.0.0</Text>
+        <Text style={[styles.creditsText, { color: theme.tabIconDefault }]}>Created by Aryan Agrawal</Text>
       </Animated.View>
       </ScrollView>
       <WalkthroughModal 
@@ -405,6 +409,12 @@ const styles = StyleSheet.create({
   versionText: {
     fontSize: 14,
     marginTop: 5,
+  },
+  creditsText: {
+    fontSize: 11,
+    marginTop: 4,
+    opacity: 0.6,
+    fontStyle: 'italic',
   },
   inputGroup: {
     marginBottom: 15,
