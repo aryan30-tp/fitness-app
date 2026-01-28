@@ -14,7 +14,7 @@ import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
 import { useHapticPress } from '@/hooks/useHapticPress';
 import { getBestSet } from '@/services/setService';
 import { getWorkoutTotalWeight, estimateCalories } from '@/services/workoutService';
-import { useWorkouts } from '@/store';
+import { useWorkouts, useProfile } from '@/store';
 import { WorkoutWithExercises } from '@/types/models';
 import { getExerciseMetadata } from '@/utils/exerciseMetadata';
 import { calculateDuration } from '@/utils/time';
@@ -26,7 +26,7 @@ type WorkoutListItem = {
 export default function WorkoutListItem({ workout }: WorkoutListItem) {
   const deleteWorkout = useWorkouts((state) => state.deleteWorkout);
   const saveWorkoutTemplate = useWorkouts((state) => state.saveWorkoutTemplate);
-  const userProfile = useWorkouts((state) => state.userProfile);
+  const userProfile = useProfile((state) => state.userProfile);
   const colorScheme = usePreferredColorScheme();
   const theme = Colors[colorScheme];
   const [metaMap, setMetaMap] = useState<Record<string, boolean>>({});

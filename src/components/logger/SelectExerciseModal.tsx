@@ -50,7 +50,7 @@ function SelectExerciseModal({ onSelectExercise }: SelectExerciseModal) {
     setIsOpen(false);
     setSearch('');
   });
-  const handleSelectExercise = useHapticPress(async (item: any) => {
+  const handleSelectExerciseLogic = async (item: any) => {
     if (isSelecting) return;
     setIsSelecting(true);
     try {
@@ -66,7 +66,7 @@ function SelectExerciseModal({ onSelectExercise }: SelectExerciseModal) {
     } finally {
       setIsSelecting(false);
     }
-  });
+  };
 
   return (
     <>
@@ -82,12 +82,12 @@ function SelectExerciseModal({ onSelectExercise }: SelectExerciseModal) {
         animationType="fade"
         onRequestClose={() => setIsOpen(false)}
       >
-        <Pressable style={styles.overlay} onPress={() => {}} activeOpacity={1}>
+        <Pressable style={styles.overlay} onPress={() => {}}>
           <KeyboardAvoidingView
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             style={{ width: '90%', maxHeight: '85%' }}
           >
-            <Pressable onPress={() => {}} activeOpacity={1}>
+            <Pressable onPress={() => {}}>
               <View style={[styles.card, styles.modalContent]}>
                 <Text style={styles.cardTitle}>Select exercise</Text>
                 <AntDesign
@@ -117,7 +117,7 @@ function SelectExerciseModal({ onSelectExercise }: SelectExerciseModal) {
                   removeClippedSubviews={false}
                   renderItem={({ item }) => (
                     <Pressable
-                      onPress={() => handleSelectExercise(item)}
+                      onPress={() => handleSelectExerciseLogic(item)}
                       disabled={isSelecting}
                       style={{ gap: 3, opacity: isSelecting ? 0.5 : 1 }}
                     >
@@ -141,7 +141,6 @@ function SelectExerciseModal({ onSelectExercise }: SelectExerciseModal) {
         type={alertType}
         confirmText="OK"
         onConfirm={() => {
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
           setAlertVisible(false);
         }}
       />
