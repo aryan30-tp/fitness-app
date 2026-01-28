@@ -1,18 +1,20 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native'; // New Import
 import { router } from 'expo-router';
-import React, { useState, useRef, useLayoutEffect, useEffect } from 'react'; // Add useLayoutEffect
-import { View, Text, TextInput, FlatList, ActivityIndicator, StyleSheet, KeyboardAvoidingView, Platform, Alert, ScrollView, TouchableOpacity } from 'react-native';
+import React, { useState, useRef, useLayoutEffect, useEffect, useCallback } from 'react'; // Add useCallback
+import { View, Text, TextInput, FlatList, ActivityIndicator, StyleSheet, KeyboardAvoidingView, Platform, ScrollView, TouchableOpacity, Keyboard } from 'react-native';
 import Animated, { FadeIn, SlideInRight, SlideInLeft, SlideInDown, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context'; // New import
+import * as Haptics from 'expo-haptics';
 
 import { ChatHistoryButton } from '@/components/chatbot/ChatHistoryButton'; // New Import
 import { ChatHistoryModal } from '@/components/chatbot/ChatHistoryModal';
 import { NewChatButton } from '@/components/chatbot/NewChatButton'; // New Import
 import CustomButton from '@/components/general/CustomButton';
+import { CustomAlert } from '@/components/general/CustomAlert';
 import Colors from '@/constants/Colors';
 import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
-import { generateWorkoutSuggestion, cancelGenerateRequest } from '@/services/geminiService';
+import { generateWorkoutSuggestion, cancelGenerateRequest } from '@/services/groqService';
 import { useProfile, useWorkouts, useChat } from '@/store'; // Add useChat
 import { WorkoutSuggestion, Message, BotResponseContent } from '@/types/models'; // This should be the only import
 import { getAllPersonalRecords } from '@/db/personalRecords';
@@ -45,6 +47,7 @@ export default function ChatbotScreen() {
   const [showActionButtons, setShowActionButtons] = useState(false);
   const [isChatHistoryModalVisible, setIsChatHistoryModalVisible] = useState(false); // For chat history modal
   const [appData, setAppData] = useState<{ personalRecords: any[]; recoveryLogs: any[]; weightHistory: any[] } | null>(null);
+  const [alertState, setAlertState] = useState({ visible: false, title: '', message: '' });
 
   const navigation = useNavigation(); // Import useNavigation
 
@@ -94,6 +97,13 @@ export default function ChatbotScreen() {
     };
   }, [loadChatSessions]);
 
+  // Load messages when current session changes
+  useEffect(() => {
+    if (currentChatSessionId) {
+      loadMessages(currentChatSessionId);
+    }
+  }, [currentChatSessionId, loadMessages]);
+
   useEffect(() => {
     // If no session is active, start a new one
     if (!currentChatSessionId && chatSessions.length === 0) {
@@ -108,6 +118,30 @@ export default function ChatbotScreen() {
   }, [currentChatSessionId, chatSessions.length, startNewChat, setCurrentChatSession]);
 
   const flatListRef = useRef<FlatList>(null);
+
+  // Memoized scroll function for better performance
+  const scrollToEnd = useCallback((animated: boolean = true) => {
+    setTimeout(() => {
+      flatListRef.current?.scrollToEnd({ animated });
+    }, 50);
+  }, []);
+
+  // Handle keyboard showing - scroll to bottom of messages
+  useEffect(() => {
+    const keyboardDidShowListener = Keyboard.addListener('keyboardDidShow', () => {
+      scrollToEnd(true);
+    });
+
+    // Also listen for keyboard hiding to ensure smooth transition
+    const keyboardDidHideListener = Keyboard.addListener('keyboardDidHide', () => {
+      scrollToEnd(false);
+    });
+
+    return () => {
+      keyboardDidShowListener.remove();
+      keyboardDidHideListener.remove();
+    };
+  }, [scrollToEnd]);
 
   const buildAIContextPrompt = (userPrompt: string): string => {
     if (!userProfile) return userPrompt;
@@ -319,7 +353,7 @@ User request: "${userPrompt.replace(/"/g, '\\"')}"`;
       } catch (addMessageError) {
         console.error('Failed to save error message:', addMessageError);
       }
-      Alert.alert('Error', botMessageText);
+      setAlertState({ visible: true, title: 'Error', message: botMessageText });
     } finally {
       setIsLoading(false);
       setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 100);
@@ -331,7 +365,7 @@ User request: "${userPrompt.replace(/"/g, '\\"')}"`;
     if (trimmedMessage === '') return;
 
     if (!userProfile) {
-      Alert.alert('Profile Missing', 'Please complete your profile in the Settings tab before using the chatbot.');
+      setAlertState({ visible: true, title: 'Profile Missing', message: 'Please complete your profile in the Settings tab before using the chatbot.' });
       return;
     }
 
@@ -343,7 +377,7 @@ User request: "${userPrompt.replace(/"/g, '\\"')}"`;
 
   const handleGo = async () => {
     if (!workoutSuggestion) {
-      Alert.alert('No workout', 'Please get a workout suggestion first.');
+      setAlertState({ visible: true, title: 'No Workout', message: 'Please get a workout suggestion first.' });
       return;
     }
     try {
@@ -355,7 +389,7 @@ User request: "${userPrompt.replace(/"/g, '\\"')}"`;
       await setCurrentChatSession(null); // Clear messages by setting current session to null
     } catch (e) {
       console.error("Error starting workout with suggestion:", e);
-      Alert.alert('Error', 'Could not start a new workout with the suggestion.');
+      setAlertState({ visible: true, title: 'Error', message: 'Could not start a new workout with the suggestion.' });
     }
   };
 
@@ -412,46 +446,48 @@ User request: "${userPrompt.replace(/"/g, '\\"')}"`;
   );
 
   const renderMessage = ({ item }: { item: Message }) => (
-    <Animated.View 
-      entering={item.type === 'user' ? new SlideInRight().duration(300) : new SlideInLeft().duration(300)}
-      style={[
-        styles.messageBubble,
-        item.type === 'user' ? styles.userBubble : styles.botBubble,
-        { backgroundColor: item.type === 'user' ? theme.tint : theme.textInputBackground },
-      ]}>
-      {item.type === 'user' ? (
-        <Text style={{ color: Colors.light.text, letterSpacing: 0.5 }}>
-          {item.text}
-        </Text>
-      ) : (
-        // Bot message rendering
-        item.botResponseContent && 'workoutPlan' in item.botResponseContent ? (
-          <View>
-            {item.botResponseContent.introMessage && (
-              <Text style={{ color: theme.text, letterSpacing: 0.5, marginBottom: 8 }}>
-                {item.botResponseContent.introMessage}
-              </Text>
-            )}
-            <WorkoutTable workoutPlan={item.botResponseContent.workoutPlan} theme={theme} />
-            {item.botResponseContent.explanationAfterTable && (
-              <Text style={{ color: theme.text, letterSpacing: 0.5, marginTop: 8 }}>
-                {item.botResponseContent.explanationAfterTable}
-              </Text>
-            )}
-            {item.botResponseContent.outroMessage && (
-              <Text style={{ color: theme.text, letterSpacing: 0.5, marginTop: 8 }}>
-                {item.botResponseContent.outroMessage}
-              </Text>
-            )}
-          </View>
-        ) : (
-          // Fallback for generic bot responses
-          <Text style={{ color: theme.text, letterSpacing: 0.5 }}>
-            {renderTextWithBold(item.text, theme)}
+    <View>
+      <Animated.View 
+        entering={item.type === 'user' ? new SlideInRight().duration(300) : new SlideInLeft().duration(300)}
+        style={[
+          styles.messageBubble,
+          item.type === 'user' ? styles.userBubble : styles.botBubble,
+          { backgroundColor: item.type === 'user' ? theme.tint : theme.textInputBackground },
+        ]}>
+        {item.type === 'user' ? (
+          <Text style={{ color: '#f0f0f0', letterSpacing: 0.5 }}>
+            {item.text}
           </Text>
-        )
-      )}
-    </Animated.View>
+        ) : (
+          // Bot message rendering
+          item.botResponseContent && 'workoutPlan' in item.botResponseContent ? (
+            <View>
+              {item.botResponseContent.introMessage && (
+                <Text style={{ color: theme.text, letterSpacing: 0.5, marginBottom: 8 }}>
+                  {item.botResponseContent.introMessage}
+                </Text>
+              )}
+              <WorkoutTable workoutPlan={item.botResponseContent.workoutPlan} theme={theme} />
+              {item.botResponseContent.explanationAfterTable && (
+                <Text style={{ color: theme.text, letterSpacing: 0.5, marginTop: 8 }}>
+                  {item.botResponseContent.explanationAfterTable}
+                </Text>
+              )}
+              {item.botResponseContent.outroMessage && (
+                <Text style={{ color: theme.text, letterSpacing: 0.5, marginTop: 8 }}>
+                  {item.botResponseContent.outroMessage}
+                </Text>
+              )}
+            </View>
+          ) : (
+            // Fallback for generic bot responses
+            <Text style={{ color: theme.text, letterSpacing: 0.5 }}>
+              {renderTextWithBold(item.text, theme)}
+            </Text>
+          )
+        )}
+      </Animated.View>
+    </View>
   );
 
   const insets = useSafeAreaInsets(); // Get safe area insets
@@ -537,16 +573,16 @@ User request: "${userPrompt.replace(/"/g, '\\"')}"`;
   });
 
   return (
-    <KeyboardAvoidingView
-      style={[styles.container, { backgroundColor: theme.background, paddingTop: insets.top }]}
-      behavior='padding'
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
-    >
-      <View style={{ flex: 1 }}>
-        {messages.length === 0 ? (
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
+      {messages.length === 0 ? (
+        <ScrollView 
+          style={{ flex: 1 }} 
+          contentContainerStyle={{ flexGrow: 1 }}
+          keyboardShouldPersistTaps="handled"
+        >
           <EmptyState theme={theme} colorScheme={colorScheme ?? 'light'} onSelectSuggestion={(label) => {
+            Haptics.selectionAsync();
             setInputMessage(label);
-            // Use setTimeout with current handleSendMessage to avoid stale closure
             const timeoutId = setTimeout(() => {
               if (label.trim() && userProfile) {
                 sendMessageToGemini(label);
@@ -556,31 +592,43 @@ User request: "${userPrompt.replace(/"/g, '\\"')}"`;
             }, 100);
             return () => clearTimeout(timeoutId);
           }} />
-        ) : (
-          <FlatList
-            ref={flatListRef}
-            data={messages}
-            renderItem={renderMessage}
-            keyExtractor={(item) => item.id}
-            contentContainerStyle={styles.messageList}
-            scrollEnabled={true}
-            keyboardDismissMode="interactive"
-            onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
-            onLayout={() => flatListRef.current?.scrollToEnd({ animated: true })}
-          />
-        )}
+        </ScrollView>
+      ) : (
+        <FlatList
+          ref={flatListRef}
+          data={messages}
+          renderItem={renderMessage}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={[styles.messageList, { paddingBottom: 20 }]}
+          scrollEnabled={true}
+          keyboardDismissMode="interactive"
+          keyboardShouldPersistTaps="handled"
+          onContentSizeChange={() => scrollToEnd(true)}
+          onLayout={() => scrollToEnd(true)}
+        />
+      )}
 
-        {isLoading && (
-          <ActivityIndicator size="large" color={theme.tint} style={styles.loadingIndicator} />
-        )}
+      {isLoading && (
+        <ActivityIndicator size="large" color={theme.tint} style={styles.loadingIndicator} />
+      )}
 
-        {showActionButtons && (
-          <View style={[styles.actionButtonsContainer, { borderColor: theme.tabIconDefault }]}>
-            <CustomButton title="Go" onPress={handleGo} style={styles.actionButton} />
-            <CustomButton title="No" onPress={handleNo} style={styles.actionButton} />
-          </View>
-        )}
+      {showActionButtons && (
+        <View style={[styles.actionButtonsContainer, { borderColor: theme.tabIconDefault }]}>
+          <CustomButton title="Go" onPress={() => {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            handleGo();
+          }} style={styles.actionButton} />
+          <CustomButton title="No" onPress={() => {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+            handleNo();
+          }} style={styles.actionButton} />
+        </View>
+      )}
 
+      <KeyboardAvoidingView 
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
+      >
         <View style={[styles.inputContainer, { borderColor: theme.tabIconDefault }]}>
           <TextInput
             style={[styles.textInput, { borderColor: theme.tabIconDefault, color: theme.text, backgroundColor: theme.textInputBackground }]}
@@ -588,19 +636,39 @@ User request: "${userPrompt.replace(/"/g, '\\"')}"`;
             placeholderTextColor={theme.tabIconDefault}
             value={inputMessage}
             onChangeText={(text) => setInputMessage(text.slice(0, 1000))}
-            onSubmitEditing={handleSendMessage}
+            onSubmitEditing={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              handleSendMessage();
+            }}
             multiline
             maxLength={1000}
           />
-          <CustomButton title="Send" onPress={handleSendMessage} disabled={isLoading} style={styles.sendButton} />
+          <CustomButton title="Send" onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+            handleSendMessage();
+          }} disabled={isLoading} style={styles.sendButton} />
         </View>
+      </KeyboardAvoidingView>
 
-        <ChatHistoryModal
-          isVisible={isChatHistoryModalVisible}
-          onClose={() => setIsChatHistoryModalVisible(false)}
-        />
-      </View>
-    </KeyboardAvoidingView>
+      <ChatHistoryModal
+        isVisible={isChatHistoryModalVisible}
+        onClose={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          setIsChatHistoryModalVisible(false);
+        }}
+      />
+
+      <CustomAlert
+        visible={alertState.visible}
+        title={alertState.title}
+        message={alertState.message}
+        type="error"
+        onConfirm={() => {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          setAlertState({ visible: false, title: '', message: '' });
+        }}
+      />
+    </View>
   );
 }
 

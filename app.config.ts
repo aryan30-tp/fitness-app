@@ -15,10 +15,10 @@ const config: ExpoConfig = {
     eas: {
       projectId: 'f0e0954f-c498-496f-9afd-136241ac7550',
     },
-    // SECURITY: geminiApiKey - must be set via EAS Build secrets in the Expo dashboard
+    // SECURITY: groqApiKey - must be set via EAS Build secrets in the Expo dashboard
     // Never hardcode API keys in source code!
     // See: https://docs.expo.dev/eas-build/secrets/
-    geminiApiKey: process.env.GEMINI_API_KEY || '',
+    groqApiKey: process.env.CI_GROQ_API_KEY || '',
   },
   owner: 'aryan30-tp',
   runtimeVersion: {

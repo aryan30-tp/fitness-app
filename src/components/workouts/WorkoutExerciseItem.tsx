@@ -45,11 +45,11 @@ export default function WorkoutExerciseItem({ exercise }: WorkoutExerciseItem) {
             {exerciseSet.reps}{' '}
             {exerciseSet.weight ? `x ${exerciseSet.weight} kg` : usesTime ? 'secs' : 'reps'}
           </Text>
-          {exerciseSet.oneRM && (
+          {exerciseSet.oneRM ? (
             <Text style={styles.setOneRm}>
               {Math.floor(exerciseSet.oneRM)} kg
             </Text>
-          )}
+          ) : null}
         </View>
       ))}
     </Card>

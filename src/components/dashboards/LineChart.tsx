@@ -24,7 +24,7 @@ export function LineChart({ data, title, height = 200, color = '#0A4F06' }: Line
 
   return (
     <View style={[styles.container, { height }]}>
-      {title && <Text style={styles.title}>{title}</Text>}
+      {title ? <Text style={styles.title}>{title}</Text> : null}
       
       <View style={styles.chartArea}>
         {/* Y-axis labels */}

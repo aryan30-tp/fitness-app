@@ -40,7 +40,7 @@ import SetItem from './SetItem';
       {exercise.sets.length > 0 && (
         <View style={styles.header}>
           <Text style={styles.setNumber}>Set</Text>
-          {requiresWeight && <Text style={styles.setInfo}>kg</Text>}
+          {requiresWeight ? <Text style={styles.setInfo}>kg</Text> : null}
           <Text style={styles.setInfo}>{usesTime ? 'Time (s)' : 'Reps'}</Text>
         </View>
       )}

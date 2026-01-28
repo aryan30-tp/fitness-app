@@ -4,19 +4,20 @@ import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, useWin
 import Swipeable from 'react-native-gesture-handler/Swipeable';
 import Animated, { FadeIn, SlideInUp, SlideInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRef } from 'react';
+import React, { useRef } from 'react';
 
 import CustomButton from '@/components/general/CustomButton';
 import { View, Text } from '@/components/general/Themed';
 import SelectExerciseModal from '@/components/logger/SelectExerciseModal';
 import ValidationAlert from '@/components/logger/ValidationAlert';
+import { SaveTemplateModal } from '@/components/logger/SaveTemplateModal';
 import WorkoutExerciseItem from '@/components/logger/WorkoutExerciseItem';
 import WorkoutHeader from '@/components/logger/WorkoutHeader';
 import Colors from '@/constants/Colors';
 import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
-
-
+import { useHapticPress } from '@/hooks/useHapticPress';
 import { useWorkouts } from '@/store';
+import { saveWorkoutTemplate } from '@/db/workoutTemplates';
 
 
 export default function CurrentWorkoutScreen() {
@@ -35,6 +36,7 @@ export default function CurrentWorkoutScreen() {
 
   const headerHeight = useHeaderHeight();
   const flatListRef = useRef<FlatList>(null);
+  const [showSaveTemplateModal, setShowSaveTemplateModal] = React.useState(false);
 
   if (!currentWorkout) {
     return <Redirect href={'/'} />;
@@ -66,15 +68,35 @@ export default function CurrentWorkoutScreen() {
     }
   };
 
+  const handleDeleteWithHaptics = useHapticPress(handleDelete);
+
+  const handleSaveTemplate = async (templateName: string) => {
+    if (!currentWorkout) return;
+    
+    try {
+      await saveWorkoutTemplate(templateName, currentWorkout.exercises);
+      setShowSaveTemplateModal(false);
+    } catch (error) {
+      console.error('Failed to save template:', error);
+      throw error;
+    }
+  };
+
   return (
     <>
       <Stack.Screen
         options={{
           headerRight: () => (
-            <Swipeable
+            <View style={{ flexDirection: 'row', gap: 8, marginRight: 10 }}>
+              <CustomButton
+                onPress={() => setShowSaveTemplateModal(true)}
+                title="Save"
+                style={{ padding: 7, paddingHorizontal: 12, width: 'auto' }}
+              />
+              <Swipeable
               renderRightActions={() => (
                 <Pressable
-                  onPress={handleDelete}
+                  onPress={handleDeleteWithHaptics}
                   style={styles.deleteAction}
                 >
                   <Text style={styles.deleteText}>Delete</Text>
@@ -86,7 +108,8 @@ export default function CurrentWorkoutScreen() {
                 title="Finish"
                 style={{ padding: 7, paddingHorizontal: 15, width: 'auto' }}
               />
-            </Swipeable>
+              </Swipeable>
+            </View>
           ),
         }}
       />
@@ -100,19 +123,23 @@ export default function CurrentWorkoutScreen() {
           data={currentWorkout.exercises}
           contentContainerStyle={{ gap: 10, padding: 10 }}
           renderItem={({ item, index }) => (
-            <Animated.View entering={SlideInUp.delay(100 * index).duration(600)}>
-              <WorkoutExerciseItem exercise={item} />
-            </Animated.View>
+            <View>
+              <Animated.View entering={SlideInUp.delay(100 * index).duration(600)}>
+                <WorkoutExerciseItem exercise={item} />
+              </Animated.View>
+            </View>
           )}
           keyExtractor={(item) => item.id}
-          ListHeaderComponent={<Animated.View entering={FadeIn.duration(600)}><WorkoutHeader /></Animated.View>}
-          ListFooterComponent={
-            <Animated.View entering={SlideInUp.delay(200).duration(600)}>
-              <SelectExerciseModal
-                onSelectExercise={async (name) => await addExercise(name)}
-              />
-            </Animated.View>
-          }
+          ListHeaderComponent={<View><Animated.View entering={FadeIn.duration(600)}><WorkoutHeader /></Animated.View></View>}
+          ListFooterComponent={(
+            <View>
+              <Animated.View entering={SlideInUp.delay(200).duration(600)}>
+                <SelectExerciseModal
+                  onSelectExercise={async (name) => await addExercise(name)}
+                />
+              </Animated.View>
+            </View>
+          )}
           scrollEnabled={true}
           keyboardDismissMode="interactive"
           onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
@@ -125,6 +152,12 @@ export default function CurrentWorkoutScreen() {
         title="Invalid Workout"
         errors={validationError || []}
         onDismiss={dismissValidationError}
+      />
+
+      <SaveTemplateModal
+        visible={showSaveTemplateModal}
+        onClose={() => setShowSaveTemplateModal(false)}
+        onSave={handleSaveTemplate}
       />
     </>
   );

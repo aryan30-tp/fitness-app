@@ -168,6 +168,14 @@ export const getDB = async (): Promise<SQLite.SQLiteDatabase> => {
             "ALTER TABLE user_profile ADD COLUMN tutorial_shown INTEGER DEFAULT 0;"
           );
         }
+
+        // Check if 'haptic_feedback_enabled' column exists in 'user_profile'
+        const hapticFeedbackExists = profileColumns.some(col => col.name === 'haptic_feedback_enabled');
+        if (!hapticFeedbackExists) {
+          await newDb.execAsync(
+            "ALTER TABLE user_profile ADD COLUMN haptic_feedback_enabled INTEGER DEFAULT 1;"
+          );
+        }
       });
 
       db = newDb;

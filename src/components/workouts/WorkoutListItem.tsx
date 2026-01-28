@@ -1,16 +1,19 @@
 import FontAwesome5 from '@expo/vector-icons/FontAwesome5';
+import { Ionicons } from '@expo/vector-icons';
 import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, Pressable } from 'react-native';
 import Swipeable from 'react-native-gesture-handler/Swipeable';
 
 import Card from '@/components/general/Card';
 import CustomButton from '@/components/general/CustomButton';
 import { View, Text } from '@/components/general/Themed';
+import { SaveTemplateModal } from '@/components/logger/SaveTemplateModal';
 import Colors from '@/constants/Colors';
 import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
+import { useHapticPress } from '@/hooks/useHapticPress';
 import { getBestSet } from '@/services/setService';
-import { getWorkoutTotalWeight } from '@/services/workoutService';
+import { getWorkoutTotalWeight, estimateCalories } from '@/services/workoutService';
 import { useWorkouts } from '@/store';
 import { WorkoutWithExercises } from '@/types/models';
 import { getExerciseMetadata } from '@/utils/exerciseMetadata';
@@ -22,9 +25,12 @@ type WorkoutListItem = {
 
 export default function WorkoutListItem({ workout }: WorkoutListItem) {
   const deleteWorkout = useWorkouts((state) => state.deleteWorkout);
+  const saveWorkoutTemplate = useWorkouts((state) => state.saveWorkoutTemplate);
+  const userProfile = useWorkouts((state) => state.userProfile);
   const colorScheme = usePreferredColorScheme();
   const theme = Colors[colorScheme];
   const [metaMap, setMetaMap] = useState<Record<string, boolean>>({});
+  const [showSaveTemplateModal, setShowSaveTemplateModal] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -54,6 +60,17 @@ export default function WorkoutListItem({ workout }: WorkoutListItem) {
     }
   };
 
+  const handleSaveTemplate = async (templateName: string) => {
+    try {
+      await saveWorkoutTemplate(templateName, workout.exercises);
+    } catch (error) {
+      console.error('Failed to save template:', error);
+      throw error;
+    }
+  };
+
+  const handleShowSaveTemplate = useHapticPress(() => setShowSaveTemplateModal(true));
+
   const renderRightActions = () => (
     <CustomButton
       onPress={handleDelete}
@@ -65,52 +82,73 @@ export default function WorkoutListItem({ workout }: WorkoutListItem) {
   );
 
   return (
-    <Swipeable renderRightActions={renderRightActions}>
-      <Card
-        title={dayjs(workout.createdAt).format('HH:mm dddd, D MMM')}
-        href={`/workout/${workout.id}`}
-        style={{ gap: 8 }}
-      >
-        <View style={styles.row}>
-          <Text style={styles.label}>Exercise</Text>
-          <Text style={styles.label}>Best set</Text>
-        </View>
+    <>
+      <Swipeable renderRightActions={renderRightActions}>
+        <Card
+          title={dayjs(workout.createdAt).format('HH:mm dddd, D MMM')}
+          href={`/workout/${workout.id}`}
+          style={{ gap: 8 }}
+        >
+          <View style={styles.row}>
+            <Text style={styles.label}>Exercise</Text>
+            <Text style={styles.label}>Best set</Text>
+          </View>
 
-        {workout.exercises.map((exercise) => {
-          const bestSet = getBestSet(exercise.sets);
-          const usesTime = metaMap[exercise.name] || false;
-          return (
-            <View key={exercise.id} style={styles.row}>
-              <Text style={{ color: theme.tabIconDefault }}>
-                {exercise.sets.length} x {exercise.name}
-              </Text>
-              {bestSet && (
+          {workout.exercises.map((exercise) => {
+            const bestSet = getBestSet(exercise.sets);
+            const usesTime = metaMap[exercise.name] || false;
+            return (
+              <View key={exercise.id} style={styles.row}>
                 <Text style={{ color: theme.tabIconDefault }}>
-                  {bestSet.reps}{' '}
-                  {bestSet.weight ? `x ${bestSet.weight} kg` : usesTime ? 'secs' : 'reps'}
+                  {exercise.sets.length} x {exercise.name}
                 </Text>
-              )}
-            </View>
-          );
-        })}
+                {bestSet && (
+                  <Text style={{ color: theme.tabIconDefault }}>
+                    {bestSet.reps}{' '}
+                    {bestSet.weight ? `x ${bestSet.weight} kg` : usesTime ? 'secs' : 'reps'}
+                  </Text>
+                )}
+              </View>
+            );
+          })}
 
-        {/* Footer */}
-        <View style={[styles.footer, { borderTopColor: theme.tabIconDefault }]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <FontAwesome5 name="clock" size={16} color={theme.tabIconDefault} />
-            <Text style={{ color: theme.tabIconDefault }}>
-              {calculateDuration(workout.createdAt, workout.finishedAt)}
-            </Text>
+          {/* Footer */}
+          <View style={[styles.footer, { borderTopColor: theme.tabIconDefault }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <FontAwesome5 name="clock" size={16} color={theme.tabIconDefault} />
+              <Text style={{ color: theme.tabIconDefault }}>
+                {calculateDuration(workout.createdAt, workout.finishedAt)}
+              </Text>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <FontAwesome5 name="weight-hanging" size={16} color={theme.tabIconDefault} />
+              <Text style={{ color: theme.tabIconDefault }}>
+                {getWorkoutTotalWeight(workout)} kg
+              </Text>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <FontAwesome5 name="fire" size={16} color={theme.tabIconDefault} />
+              <Text style={{ color: theme.tabIconDefault }}>
+                {estimateCalories(workout, userProfile?.weight)} cal
+              </Text>
+            </View>
+            <Pressable
+              onPress={handleShowSaveTemplate}
+              style={[styles.saveButton, { backgroundColor: theme.tint }]}
+            >
+              <Ionicons name="bookmark" size={16} color="#fff" />
+              <Text style={styles.saveButtonText}>Save</Text>
+            </Pressable>
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <FontAwesome5 name="weight-hanging" size={16} color={theme.tabIconDefault} />
-            <Text style={{ color: theme.tabIconDefault }}>
-              {getWorkoutTotalWeight(workout)} kg
-            </Text>
-          </View>
-        </View>
-      </Card>
-    </Swipeable>
+        </Card>
+      </Swipeable>
+
+      <SaveTemplateModal
+        visible={showSaveTemplateModal}
+        onClose={() => setShowSaveTemplateModal(false)}
+        onSave={handleSaveTemplate}
+      />
+    </>
   );
 }
 
@@ -124,9 +162,24 @@ const styles = StyleSheet.create({
   },
   footer: {
     flexDirection: 'row',
-    gap: 20,
+    gap: 12,
+    alignItems: 'center',
     borderTopWidth: StyleSheet.hairlineWidth,
     marginTop: 10,
     paddingTop: 10,
+  },
+  saveButton: {
+    marginLeft: 'auto',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 6,
+  },
+  saveButtonText: {
+    color: '#fff',
+    fontWeight: '600',
+    fontSize: 12,
   },
 });

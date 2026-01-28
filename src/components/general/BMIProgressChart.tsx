@@ -69,7 +69,7 @@ export function BMIProgressChart() {
         </View>
         <Text style={[styles.emptyTitle, { color: theme.text }]}>No Progress Data Yet</Text>
         <Text style={[styles.emptyText, { color: theme.text }]}>
-          Update your weight and height weekly to track your BMI progress over time.
+          Update your weight and height monthly to track your BMI progress over time.
         </Text>
       </View>
     );
@@ -86,16 +86,10 @@ export function BMIProgressChart() {
     bmiChange = currentBMI - previousBMI;
   }
 
-  // Find min and max BMI for scaling
-  const bmiValues = history.map(h => h.bmi);
-  const minBMI = Math.min(...bmiValues);
-  const maxBMI = Math.max(...bmiValues);
-  
-  // Add 10% padding to top and bottom for better visualization
-  const padding = Math.max((maxBMI - minBMI) * 0.1, 1);
-  const chartMinBMI = minBMI - padding;
-  const chartMaxBMI = maxBMI + padding;
-  const bmiRange = chartMaxBMI - chartMinBMI || 1;
+  // Fixed range for BMI chart: 16 to 40
+  const chartMinBMI = 16;
+  const chartMaxBMI = 40;
+  const bmiRange = chartMaxBMI - chartMinBMI; // 24
 
   const clampToPercent = (value: number) => Math.min(100, Math.max(0, value));
 
@@ -151,98 +145,6 @@ export function BMIProgressChart() {
               </View>
             </View>
           )}
-        </View>
-      </View>
-
-      <View style={styles.chartSection}>
-        <Text style={[styles.chartTitle, { color: theme.text }]}>BMI Trend</Text>
-        <View style={[styles.chart, { backgroundColor: theme.textInputBackground, borderColor: theme.tabIconDefault }]}>
-          <View style={styles.chartContent}>
-            {/* Y-axis label */}
-            <View style={styles.yAxisLabelContainer}>
-              <Text style={[styles.yAxisTitle, { color: theme.text }]}>BMI</Text>
-            </View>
-
-            {/* Y-axis */}
-            <View style={styles.yAxis}>
-              <Text style={[styles.yAxisLabel, { color: theme.text }]}>{chartMaxBMI.toFixed(1)}</Text>
-              <Text style={[styles.yAxisLabel, { color: theme.text }]}>{((chartMinBMI + chartMaxBMI) / 2).toFixed(1)}</Text>
-              <Text style={[styles.yAxisLabel, { color: theme.text }]}>{chartMinBMI.toFixed(1)}</Text>
-            </View>
-
-            {/* Chart area */}
-            <View style={styles.lineChartContainer}>
-              {/* Grid lines */}
-              {[0, 1, 2, 3, 4].map((i) => (
-                <View
-                  key={`grid-${i}`}
-                  style={[
-                    styles.gridLine,
-                    {
-                      top: `${(i / 4) * 100}%`,
-                      borderColor: theme.tabIconDefault,
-                    },
-                  ]}
-                />
-              ))}
-
-              {/* Connecting lines and points */}
-              {history.map((entry, index) => {
-                const normalizedBMI = (entry.bmi - chartMinBMI) / bmiRange;
-                const yPosition = clampToPercent((1 - normalizedBMI) * 100);
-
-                return (
-                  <View key={`point-${index}`}>
-                    {/* Line to next point */}
-                    {index < history.length - 1 && (
-                      <ConnectingLine
-                        fromY={yPosition}
-                        toY={clampToPercent((1 - (history[index + 1].bmi - chartMinBMI) / bmiRange) * 100)}
-                        index={index}
-                        color={theme.tint}
-                      />
-                    )}
-
-                    {/* Data point */}
-                    <View
-                      style={[
-                        styles.dataPoint,
-                        {
-                          top: `${yPosition}%`,
-                          left: `${(index / (history.length - 1 || 1)) * 100}%`,
-                          backgroundColor: theme.tint,
-                        },
-                      ]}
-                    />
-                  </View>
-                );
-              })}
-
-              {/* Baseline */}
-              <View style={[styles.baseline, { borderColor: theme.tabIconDefault }]} />
-            </View>
-          </View>
-
-          {/* X-axis labels */}
-          <View style={styles.xAxisContainer}>
-            <View style={styles.xAxisLabels}>
-              {history.map((entry, index) => {
-                const step = Math.ceil(history.length / 6);
-                if (history.length <= 6 || index % step === 0 || index === history.length - 1) {
-                  const date = entry.createdAt;
-                  const label = `${date.getMonth() + 1}/${date.getDate()}`;
-                  return (
-                    <Text key={`label-${index}`} style={[styles.xLabel, { color: theme.text }]}>
-                      {label}
-                    </Text>
-                  );
-                }
-                return null;
-              })}
-            </View>
-            {/* X-axis label */}
-            <Text style={[styles.xAxisTitle, { color: theme.text }]}>Date</Text>
-          </View>
         </View>
       </View>
 

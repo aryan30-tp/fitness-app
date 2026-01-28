@@ -31,7 +31,7 @@ type Step = {
   icon: keyof typeof Ionicons.glyphMap;
   title: string;
   subtitle: string;
-  demo: 'swipe' | 'chat' | 'bmi' | 'workout' | 'analytics' | 'calendar' | 'recovery';
+  demo: 'swipe' | 'chat' | 'bmi' | 'workout' | 'analytics' | 'calendar' | 'recovery' | 'template' | 'custom';
 };
 
 const STEPS: Step[] = [
@@ -40,6 +40,18 @@ const STEPS: Step[] = [
     title: 'Track Your Workouts',
     subtitle: 'Create workouts, add exercises, log sets',
     demo: 'workout',
+  },
+  {
+    icon: 'bookmarks',
+    title: 'Workout Templates',
+    subtitle: 'Save routines and reuse them instantly',
+    demo: 'template',
+  },
+  {
+    icon: 'add-circle',
+    title: 'Custom Exercises',
+    subtitle: 'Create your own exercises and muscle groups',
+    demo: 'custom',
   },
   {
     icon: 'swap-horizontal',
@@ -218,54 +230,76 @@ function ChatDemo({ theme }: { theme: ThemeColors }) {
 }
 
 function BMIDemo({ theme }: { theme: ThemeColors }) {
-  const progress = useSharedValue(0);
+  const bmiScale = useSharedValue(0.8);
+  const weightScale = useSharedValue(0.8);
+  const changeScale = useSharedValue(0.8);
 
   useEffect(() => {
-    progress.value = withRepeat(
+    bmiScale.value = withRepeat(
       withSequence(
-        withDelay(300, withTiming(1, { duration: 1500 })),
-        withDelay(800, withTiming(1, { duration: 0 })),
-        withTiming(0, { duration: 0 })
+        withDelay(200, withTiming(1, { duration: 600 })),
+        withDelay(1000, withTiming(1, { duration: 0 })),
+        withTiming(0.8, { duration: 0 })
       ),
       -1,
       false
     );
-  }, [progress]);
 
-  // BMI data points (y positions as percentages, inverted for display)
-  const points = [
-    { x: 0, y: 60 },    // Start higher (lower BMI)
-    { x: 25, y: 40 },   
-    { x: 50, y: 50 },   
-    { x: 75, y: 30 },   
-    { x: 100, y: 25 },  // End lower (higher BMI improvement)
-  ];
+    weightScale.value = withRepeat(
+      withSequence(
+        withDelay(400, withTiming(1, { duration: 600 })),
+        withDelay(800, withTiming(1, { duration: 0 })),
+        withTiming(0.8, { duration: 0 })
+      ),
+      -1,
+      false
+    );
+
+    changeScale.value = withRepeat(
+      withSequence(
+        withDelay(600, withTiming(1, { duration: 600 })),
+        withDelay(600, withTiming(1, { duration: 0 })),
+        withTiming(0.8, { duration: 0 })
+      ),
+      -1,
+      false
+    );
+  }, [bmiScale, weightScale, changeScale]);
+
+  const bmiStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: bmiScale.value }],
+  }));
+
+  const weightStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: weightScale.value }],
+  }));
+
+  const changeStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: changeScale.value }],
+  }));
 
   return (
     <View style={styles.demoContainer}>
-      <View style={styles.lineChartContainer}>
-        {/* Grid lines */}
-        {[0, 1, 2, 3, 4].map((i) => (
-          <View key={i} style={[styles.gridLine, { top: `${i * 25}%`, borderColor: theme.tabIconDefault }]} />
-        ))}
-        
-        {/* Animated line */}
-        <View style={styles.svgContainer}>
-          {points.map((point, i) => (
-            <AnimatedDot key={i} point={point} index={i} theme={theme} />
-          ))}
-          
-          {/* Connecting lines */}
-          {points.slice(0, -1).map((point, i) => (
-            <AnimatedLine key={`line-${i}`} point={point} nextPoint={points[i + 1]} index={i} theme={theme} />
-          ))}
-        </View>
-        
-        {/* Y-axis labels */}
-        <View style={styles.yAxisLabels}>
-          <Text style={[styles.axisLabel, { color: theme.tabIconDefault }]}>High</Text>
-          <Text style={[styles.axisLabel, { color: theme.tabIconDefault }]}>Low</Text>
-        </View>
+      <View style={styles.bmiStatsContainer}>
+        <Animated.View style={[styles.bmiStatCard, { backgroundColor: `${theme.tint}15` }, bmiStyle]}>
+          <Ionicons name="fitness" size={24} color={theme.tint} />
+          <Text style={[styles.bmiStatValue, { color: theme.tint }]}>22.5</Text>
+          <View style={[styles.bmiBadge, { backgroundColor: '#10B981' }]}>
+            <Text style={styles.bmiBadgeText}>Normal</Text>
+          </View>
+        </Animated.View>
+
+        <Animated.View style={[styles.bmiStatCard, { backgroundColor: `${theme.tint}15` }, weightStyle]}>
+          <Ionicons name="body" size={24} color={theme.tint} />
+          <Text style={[styles.bmiStatValue, { color: theme.tint }]}>70.5</Text>
+          <Text style={[styles.bmiStatLabel, { color: theme.text }]}>kg</Text>
+        </Animated.View>
+
+        <Animated.View style={[styles.bmiStatCard, { backgroundColor: `${theme.tint}15` }, changeStyle]}>
+          <Ionicons name="trending-down" size={24} color="#10B981" />
+          <Text style={[styles.bmiStatValue, { color: '#10B981' }]}>-1.2</Text>
+          <Text style={[styles.bmiStatLabel, { color: theme.text }]}>BMI Change</Text>
+        </Animated.View>
       </View>
     </View>
   );
@@ -506,6 +540,188 @@ function CalendarDemo({ theme }: { theme: ThemeColors }) {
   );
 }
 
+function TemplateDemo({ theme }: { theme: ThemeColors }) {
+  const saveButtonOpacity = useSharedValue(0);
+  const saveButtonScale = useSharedValue(0.8);
+  const templateScale = useSharedValue(0);
+  
+  useEffect(() => {
+    saveButtonOpacity.value = withRepeat(
+      withSequence(
+        withDelay(300, withTiming(1, { duration: 400 })),
+        withDelay(800, withTiming(1, { duration: 0 })),
+        withTiming(0, { duration: 0 })
+      ),
+      -1,
+      false
+    );
+    
+    saveButtonScale.value = withRepeat(
+      withSequence(
+        withDelay(300, withTiming(1, { duration: 400 })),
+        withDelay(800, withTiming(1, { duration: 0 })),
+        withTiming(0.8, { duration: 0 })
+      ),
+      -1,
+      false
+    );
+    
+    templateScale.value = withRepeat(
+      withSequence(
+        withDelay(1300, withTiming(1, { duration: 500 })),
+        withDelay(400, withTiming(1, { duration: 0 })),
+        withTiming(0, { duration: 0 })
+      ),
+      -1,
+      false
+    );
+  }, [saveButtonOpacity, saveButtonScale, templateScale]);
+
+  const saveButtonStyle = useAnimatedStyle(() => ({
+    opacity: saveButtonOpacity.value,
+    transform: [{ scale: saveButtonScale.value }],
+  }));
+
+  const templateStyle = useAnimatedStyle(() => ({
+    opacity: templateScale.value,
+    transform: [{ scale: templateScale.value }],
+  }));
+
+  return (
+    <View style={styles.demoContainer}>
+      <View style={[styles.templateWorkoutCard, { backgroundColor: theme.textInputBackground }]}>
+        <View style={styles.templateWorkoutHeader}>
+          <Ionicons name="barbell" size={28} color={theme.tint} />
+          <Text style={[styles.templateWorkoutTitle, { color: theme.text }]}>Push Day</Text>
+        </View>
+        <View style={styles.templateExerciseList}>
+          <View style={styles.templateExercise}>
+            <Ionicons name="fitness" size={16} color={theme.tabIconDefault} />
+            <Text style={[styles.templateExerciseText, { color: theme.text }]}>Bench Press</Text>
+          </View>
+          <View style={styles.templateExercise}>
+            <Ionicons name="fitness" size={16} color={theme.tabIconDefault} />
+            <Text style={[styles.templateExerciseText, { color: theme.text }]}>Shoulder Press</Text>
+          </View>
+        </View>
+        <Animated.View style={[styles.templateSaveButton, { backgroundColor: theme.tint }, saveButtonStyle]}>
+          <Ionicons name="bookmark" size={20} color="#fff" />
+          <Text style={styles.templateSaveText}>Save as Template</Text>
+        </Animated.View>
+      </View>
+      
+      <Animated.View style={[styles.templateCard, { backgroundColor: theme.textInputBackground }, templateStyle]}>
+        <Ionicons name="bookmarks" size={24} color={theme.tint} />
+        <Text style={[styles.templateCardTitle, { color: theme.text }]}>Push Day Template</Text>
+        <Text style={[styles.templateCardSubtitle, { color: theme.tabIconDefault }]}>2 exercises • Ready to use</Text>
+      </Animated.View>
+    </View>
+  );
+}
+
+function CustomExerciseDemo({ theme }: { theme: ThemeColors }) {
+  const field1Opacity = useSharedValue(0);
+  const field2Opacity = useSharedValue(0);
+  const toggleOpacity = useSharedValue(0);
+  const addButtonScale = useSharedValue(0.8);
+  const exerciseCardScale = useSharedValue(0);
+
+  useEffect(() => {
+    field1Opacity.value = withRepeat(
+      withSequence(
+        withDelay(200, withTiming(1, { duration: 400 })),
+        withDelay(1600, withTiming(1, { duration: 0 })),
+        withTiming(0, { duration: 0 })
+      ),
+      -1,
+      false
+    );
+
+    field2Opacity.value = withRepeat(
+      withSequence(
+        withDelay(500, withTiming(1, { duration: 400 })),
+        withDelay(1300, withTiming(1, { duration: 0 })),
+        withTiming(0, { duration: 0 })
+      ),
+      -1,
+      false
+    );
+
+    toggleOpacity.value = withRepeat(
+      withSequence(
+        withDelay(800, withTiming(1, { duration: 400 })),
+        withDelay(1000, withTiming(1, { duration: 0 })),
+        withTiming(0, { duration: 0 })
+      ),
+      -1,
+      false
+    );
+
+    addButtonScale.value = withRepeat(
+      withSequence(
+        withDelay(1100, withTiming(1, { duration: 400 })),
+        withDelay(700, withTiming(1, { duration: 0 })),
+        withTiming(0.8, { duration: 0 })
+      ),
+      -1,
+      false
+    );
+
+    exerciseCardScale.value = withRepeat(
+      withSequence(
+        withDelay(1900, withTiming(1, { duration: 500 })),
+        withDelay(400, withTiming(1, { duration: 0 })),
+        withTiming(0, { duration: 0 })
+      ),
+      -1,
+      false
+    );
+  }, [field1Opacity, field2Opacity, toggleOpacity, addButtonScale, exerciseCardScale]);
+
+  const field1Style = useAnimatedStyle(() => ({ opacity: field1Opacity.value }));
+  const field2Style = useAnimatedStyle(() => ({ opacity: field2Opacity.value }));
+  const toggleStyle = useAnimatedStyle(() => ({ opacity: toggleOpacity.value }));
+  const addButtonStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: addButtonScale.value }],
+  }));
+  const exerciseCardStyle = useAnimatedStyle(() => ({
+    opacity: exerciseCardScale.value,
+    transform: [{ scale: exerciseCardScale.value }],
+  }));
+
+  return (
+    <View style={styles.demoContainer}>
+      <View style={[styles.customExerciseForm, { backgroundColor: theme.textInputBackground }]}>
+        <Animated.View style={[styles.customInputField, { borderColor: theme.tint }, field1Style]}>
+          <Text style={[styles.customInputText, { color: theme.text }]}>Cable Fly</Text>
+        </Animated.View>
+        
+        <Animated.View style={[styles.customInputField, { borderColor: theme.tint }, field2Style]}>
+          <Text style={[styles.customInputText, { color: theme.text }]}>Chest</Text>
+        </Animated.View>
+
+        <Animated.View style={[styles.customToggle, toggleStyle]}>
+          <Text style={[styles.customToggleLabel, { color: theme.text }]}>Weight-based</Text>
+          <View style={[styles.customSwitch, { backgroundColor: theme.tint }]}>
+            <View style={styles.customSwitchThumb} />
+          </View>
+        </Animated.View>
+
+        <Animated.View style={[styles.customAddButton, { backgroundColor: theme.tint }, addButtonStyle]}>
+          <Ionicons name="add-circle" size={20} color="#fff" />
+          <Text style={styles.customAddButtonText}>Add Exercise</Text>
+        </Animated.View>
+      </View>
+
+      <Animated.View style={[styles.customExerciseCard, { backgroundColor: theme.textInputBackground }, exerciseCardStyle]}>
+        <Ionicons name="add-circle" size={24} color={theme.tint} />
+        <Text style={[styles.customExerciseTitle, { color: theme.text }]}>Cable Fly</Text>
+        <Text style={[styles.customExerciseSubtitle, { color: theme.tabIconDefault }]}>Custom • Chest</Text>
+      </Animated.View>
+    </View>
+  );
+}
+
 function RecoveryDemo({ theme }: { theme: ThemeColors }) {
   const sleepValue = useSharedValue(0.7);
   const energyValue = useSharedValue(0.6);
@@ -605,6 +821,10 @@ export function WalkthroughModal({ visible, onComplete }: WalkthroughModalProps)
         return <BMIDemo theme={theme} />;
       case 'workout':
         return <WorkoutDemo theme={theme} />;
+      case 'template':
+        return <TemplateDemo theme={theme} />;
+      case 'custom':
+        return <CustomExerciseDemo theme={theme} />;
       case 'analytics':
         return <AnalyticsDemo theme={theme} />;
       case 'calendar':
@@ -953,6 +1173,165 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     marginTop: 12,
+  },
+  // BMI Stats
+  bmiStatsContainer: {
+    width: '100%',
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    gap: 12,
+  },
+  bmiStatCard: {
+    flex: 1,
+    borderRadius: 12,
+    padding: 16,
+    alignItems: 'center',
+    gap: 8,
+  },
+  bmiStatValue: {
+    fontSize: 24,
+    fontWeight: 'bold',
+  },
+  bmiStatLabel: {
+    fontSize: 12,
+    opacity: 0.7,
+  },
+  bmiBadge: {
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  bmiBadgeText: {
+    color: '#fff',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  // Template Demo
+  templateWorkoutCard: {
+    width: '85%',
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 20,
+  },
+  templateWorkoutHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+    gap: 12,
+  },
+  templateWorkoutTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+  },
+  templateExerciseList: {
+    gap: 8,
+    marginBottom: 16,
+  },
+  templateExercise: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 4,
+  },
+  templateExerciseText: {
+    fontSize: 14,
+  },
+  templateSaveButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 12,
+    borderRadius: 12,
+    gap: 8,
+  },
+  templateSaveText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  templateCard: {
+    width: '70%',
+    borderRadius: 16,
+    padding: 16,
+    alignItems: 'center',
+    gap: 6,
+  },
+  templateCardTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  templateCardSubtitle: {
+    fontSize: 12,
+    opacity: 0.7,
+  },
+  // Custom Exercise Demo
+  customExerciseForm: {
+    width: '85%',
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 20,
+    gap: 12,
+  },
+  customInputField: {
+    borderWidth: 2,
+    borderRadius: 12,
+    padding: 12,
+  },
+  customInputText: {
+    fontSize: 14,
+  },
+  customToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 8,
+  },
+  customToggleLabel: {
+    fontSize: 14,
+  },
+  customSwitch: {
+    width: 48,
+    height: 28,
+    borderRadius: 14,
+    justifyContent: 'center',
+    paddingHorizontal: 2,
+  },
+  customSwitchThumb: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#fff',
+    alignSelf: 'flex-end',
+  },
+  customAddButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 12,
+    borderRadius: 12,
+    gap: 8,
+  },
+  customAddButtonText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  customExerciseCard: {
+    width: '70%',
+    borderRadius: 16,
+    padding: 16,
+    alignItems: 'center',
+    gap: 6,
+  },
+  customExerciseTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  customExerciseSubtitle: {
+    fontSize: 12,
+    opacity: 0.7,
   },
   dots: {
     flexDirection: 'row',

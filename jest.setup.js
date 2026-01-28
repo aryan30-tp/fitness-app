@@ -6,7 +6,7 @@ jest.mock('expo-constants', () => ({
   default: {
     expoConfig: {
       extra: {
-        geminiApiKey: 'test-key',
+        groqApiKey: 'test-key',
       },
     },
   },

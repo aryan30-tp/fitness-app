@@ -71,9 +71,9 @@ export function WeeklyUpdateModal({
                 <Ionicons name="body" size={32} color={theme.tint} />
               </View>
 
-              <Text style={styles.title}>Weekly Check-In</Text>
+              <Text style={styles.title}>Monthly Check-In</Text>
               <Text style={styles.subtitle}>
-                Stay on track! Update your weight and height to get personalized recommendations.
+                Stay on track! Update your weight and height monthly to get personalized recommendations.
               </Text>
 
               <ScrollView style={styles.form} showsVerticalScrollIndicator={false}>

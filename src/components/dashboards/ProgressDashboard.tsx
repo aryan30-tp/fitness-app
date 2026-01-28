@@ -1,11 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text } from '@/components/general/Themed';
-import { StyleSheet, ScrollView } from 'react-native';
+import { StyleSheet, ScrollView, Pressable } from 'react-native';
 import { LineChart } from './LineChart';
 import Card from '@/components/general/Card';
 import { getAllPersonalRecords, PersonalRecord } from '@/db/personalRecords';
 import { WorkoutWithExercises } from '@/types/models';
 import { useWorkouts } from '@/store';
+import { Ionicons } from '@expo/vector-icons';
+import Colors from '@/constants/Colors';
+import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
 
 interface StatCard {
   label: string;
@@ -19,6 +22,9 @@ export function ProgressDashboard() {
   const [personalRecords, setPersonalRecords] = useState<PersonalRecord[]>([]);
   const [volumeData, setVolumeData] = useState<{ label: string; value: number }[]>([]);
   const [loading, setLoading] = useState(true);
+  const [expandedPRs, setExpandedPRs] = useState(false);
+  const colorScheme = usePreferredColorScheme();
+  const theme = Colors[colorScheme];
 
   useEffect(() => {
     loadDashboardData();
@@ -152,7 +158,7 @@ export function ProgressDashboard() {
         {stats.map((stat, index) => (
           <Card key={index} title={stat.label} style={styles.statCard}>
             <Text style={styles.statValue}>{stat.value}</Text>
-            {stat.subLabel && <Text style={styles.statSubLabel}>{stat.subLabel}</Text>}
+            {stat.subLabel ? <Text style={styles.statSubLabel}>{stat.subLabel}</Text> : null}
           </Card>
         ))}
       </View>
@@ -171,7 +177,7 @@ export function ProgressDashboard() {
       {/* Personal Records Section */}
       {personalRecords.length > 0 ? (
         <Card title="Personal Records" style={styles.prCard}>
-          {personalRecords.slice(0, 5).map((pr, index) => (
+          {personalRecords.slice(0, expandedPRs ? personalRecords.length : 5).map((pr, index) => (
             <View key={index} style={styles.prItem}>
               <View>
                 <Text style={styles.exerciseName}>{pr.exercise_name}</Text>
@@ -185,7 +191,14 @@ export function ProgressDashboard() {
             </View>
           ))}
           {personalRecords.length > 5 && (
-            <Text style={styles.moreText}>+{personalRecords.length - 5} more</Text>
+            <Pressable
+              onPress={() => setExpandedPRs(!expandedPRs)}
+              style={styles.expandButton}
+            >
+              <Text style={[styles.moreText, { color: theme.tint }]}>
+                {expandedPRs ? '−' : '+'} {expandedPRs ? 'Collapse' : personalRecords.length - 5 + ' more'}
+              </Text>
+            </Pressable>
           )}
         </Card>
       ) : (
@@ -270,8 +283,11 @@ const styles = StyleSheet.create({
   },
   moreText: {
     fontSize: 12,
-    color: '#0A4F06',
     fontWeight: '600',
+    marginTop: 8,
+  },
+  expandButton: {
+    paddingVertical: 8,
     marginTop: 8,
   },
   emptyCard: {

@@ -3,16 +3,18 @@ import { Pressable, Text, StyleSheet } from 'react-native';
 
 import Colors from '@/constants/Colors';
 import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
+import { useHapticPress } from '@/hooks/useHapticPress';
 import { useChat } from '@/store';
 
 export function NewChatButton() {
   const { startNewChat } = useChat();
   const colorScheme = usePreferredColorScheme();
   const theme = Colors[colorScheme];
+  const handleNewChat = useHapticPress(() => startNewChat());
 
   return (
     <Pressable
-      onPress={() => startNewChat()}
+      onPress={handleNewChat}
       style={({ pressed }) => [
         styles.button,
         {

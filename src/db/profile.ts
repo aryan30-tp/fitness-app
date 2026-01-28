@@ -12,8 +12,9 @@ export async function getUserProfile(): Promise<UserProfile | null> {
     goal: 'cutting' | 'bulking';
     last_weight_height_update?: number;
     tutorial_shown?: number;
+    haptic_feedback_enabled?: number;
   }>(
-    'SELECT height, weight, goal, last_weight_height_update, tutorial_shown FROM user_profile WHERE id = ?',
+    'SELECT height, weight, goal, last_weight_height_update, tutorial_shown, haptic_feedback_enabled FROM user_profile WHERE id = ?',
     ['user']
   );
   
@@ -25,6 +26,7 @@ export async function getUserProfile(): Promise<UserProfile | null> {
     goal: result.goal,
     lastWeightHeightUpdate: result.last_weight_height_update,
     hasSeenWalkthrough: result.tutorial_shown === 1,
+    hapticFeedbackEnabled: result.haptic_feedback_enabled !== 0, // Default to true
   };
 }
 
@@ -47,7 +49,7 @@ export async function setTutorialShown(): Promise<void> {
 
 export async function saveUserProfile(profile: UserProfile): Promise<void> {
   const db = await getDB();
-  const { height, weight, goal, lastWeightHeightUpdate, hasSeenWalkthrough } = profile;
+  const { height, weight, goal, lastWeightHeightUpdate, hasSeenWalkthrough, hapticFeedbackEnabled } = profile;
 
   // Check if profile exists
   const existingProfile = await getUserProfile();
@@ -55,14 +57,14 @@ export async function saveUserProfile(profile: UserProfile): Promise<void> {
   if (existingProfile) {
     // Update existing profile
     await db.runAsync(
-      'UPDATE user_profile SET height = ?, weight = ?, goal = ?, last_weight_height_update = ?, tutorial_shown = ? WHERE id = ?',
-      [height, weight, goal, lastWeightHeightUpdate ?? null, hasSeenWalkthrough ? 1 : 0, 'user']
+      'UPDATE user_profile SET height = ?, weight = ?, goal = ?, last_weight_height_update = ?, tutorial_shown = ?, haptic_feedback_enabled = ? WHERE id = ?',
+      [height, weight, goal, lastWeightHeightUpdate ?? null, hasSeenWalkthrough ? 1 : 0, hapticFeedbackEnabled !== false ? 1 : 0, 'user']
     );
   } else {
     // Insert new profile
     await db.runAsync(
-      'INSERT INTO user_profile (id, height, weight, goal, last_weight_height_update, tutorial_shown) VALUES (?, ?, ?, ?, ?, ?)',
-      ['user', height, weight, goal, lastWeightHeightUpdate ?? null, hasSeenWalkthrough ? 1 : 0]
+      'INSERT INTO user_profile (id, height, weight, goal, last_weight_height_update, tutorial_shown, haptic_feedback_enabled) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      ['user', height, weight, goal, lastWeightHeightUpdate ?? null, hasSeenWalkthrough ? 1 : 0, hapticFeedbackEnabled !== false ? 1 : 0]
     );
   }
 }

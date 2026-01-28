@@ -1,4 +1,5 @@
 import * as Crypto from 'expo-crypto';
+import dayjs from 'dayjs';
 
 import { getExercises } from '@/db/exercises';
 import { getPersonalRecordForExercise, savePersonalRecord } from '@/db/personalRecords';
@@ -24,6 +25,23 @@ export const getWorkoutTotalWeight = (workout: WorkoutWithExercises) => {
     (total, exercise) => total + getExerciseTotalWeight(exercise),
     0
   );
+};
+
+export const estimateCalories = (
+  workout: WorkoutWithExercises,
+  userWeight?: number
+) => {
+  if (!workout.finishedAt || !workout.createdAt) return 0;
+  const minutesDiff = dayjs(workout.finishedAt).diff(
+    dayjs(workout.createdAt),
+    'minute',
+    true
+  );
+  const minutes = Math.max(0, minutesDiff);
+  const weight = userWeight || 70; // fallback if weight not provided
+  const MET = 6; // moderate strength training estimate
+  const calories = (MET * 3.5 * weight) / 200 * minutes;
+  return Math.round(Math.max(0, calories));
 };
 
 export const newWorkout = async () => {

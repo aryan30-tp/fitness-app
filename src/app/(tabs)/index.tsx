@@ -12,9 +12,11 @@ import { View, Text } from '@/components/general/Themed';
 import { WalkthroughModal } from '@/components/general/WalkthroughModal';
 import { WeeklyUpdateModal } from '@/components/general/WeeklyUpdateModal';
 import WorkoutListItem from '@/components/workouts/WorkoutListItem';
+import WorkoutTemplatesTabs from '@/components/dashboards/WorkoutTemplatesTabs';
 import Colors from '@/constants/Colors';
 import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
 import { useWorkouts, useProfile } from '@/store';
+import { estimateCalories } from '@/services/workoutService';
 
 
 export default function HomeScreen() {
@@ -60,11 +62,11 @@ export default function HomeScreen() {
     // If the user has never logged an update, don't prompt on first login
     if (!userProfile.lastWeightHeightUpdate) return;
 
-    const oneWeekInMs = 7 * 24 * 60 * 60 * 1000;
+    const oneMonthInMs = 30 * 24 * 60 * 60 * 1000;
     const lastUpdate = userProfile.lastWeightHeightUpdate || 0;
     const now = Date.now();
 
-    if (now - lastUpdate >= oneWeekInMs) {
+    if (now - lastUpdate >= oneMonthInMs) {
       setShowWeeklyModal(true);
     }
   }, [userProfile, initialLoadComplete]);
@@ -98,19 +100,13 @@ export default function HomeScreen() {
     }
   };
 
-  const estimateCalories = (workout: typeof workouts[number]) => {
-    if (!workout.finishedAt || !workout.createdAt) return 0;
-    const minutesDiff = dayjs(workout.finishedAt).diff(dayjs(workout.createdAt), 'minute', true);
-    const minutes = Math.max(0, minutesDiff);
-    const weight = userProfile?.weight || 70; // fallback if profile missing
-    const MET = 6; // moderate strength training estimate
-    const calories = (MET * 3.5 * weight / 200) * minutes;
-    return Math.round(Math.max(0, calories));
+  const estimateCaloriesLocal = (workout: typeof workouts[number]) => {
+    return estimateCalories(workout, userProfile?.weight);
   };
 
   const totalCalories = workouts
     .filter(w => w.finishedAt && w.createdAt)
-    .reduce((sum, w) => sum + estimateCalories(w), 0);
+    .reduce((sum, w) => sum + estimateCaloriesLocal(w), 0);
 
   const handleDismissWeeklyModal = async () => {
     // Update the timestamp so it doesn't show again immediately
@@ -132,35 +128,9 @@ export default function HomeScreen() {
     }
   };
 
-  return (
-    <View
-      style={{
-        flex: 1,
-        backgroundColor: 'transparent',
-      }}
-    >
-      <WalkthroughModal
-        visible={showWalkthrough}
-        onComplete={handleWalkthroughComplete}
-      />
-      <CustomAlert
-        visible={customAlert.visible}
-        type={customAlert.type}
-        title={customAlert.title}
-        message={customAlert.message}
-        onCancel={() => setCustomAlert({ ...customAlert, visible: false })}
-      />
-      {userProfile && (
-        <WeeklyUpdateModal
-          visible={showWeeklyModal}
-          currentProfile={userProfile}
-          onUpdate={handleWeeklyUpdate}
-          onDismiss={handleDismissWeeklyModal}
-        />
-      )}
-
+  const homeContent = (
+    <>
       <View style={styles.header}>
-        <Animated.Text entering={FadeIn.duration(600)} style={styles.headerTitle}>Home</Animated.Text>
         {workouts.length > 0 && (
           <Animated.View entering={FadeIn.delay(200).duration(600)} style={styles.statsRow}>
             <Animated.View entering={SlideInDown.delay(300).duration(600)} style={[styles.statCard, { backgroundColor: colorScheme === 'dark' ? 'rgba(255, 107, 53, 0.15)' : 'rgba(10, 79, 6, 0.15)' }]}>
@@ -195,6 +165,7 @@ export default function HomeScreen() {
           contentContainerStyle={{ gap: 8, paddingBottom: 20 }}
           renderItem={({ item }) => <WorkoutListItem workout={item} />}
           showsVerticalScrollIndicator={false}
+          removeClippedSubviews={false}
           ListHeaderComponent={
             <Animated.View entering={SlideInUp.delay(300).duration(600)} style={styles.buttonContainer}>
               {currentWorkout ? (
@@ -237,6 +208,37 @@ export default function HomeScreen() {
           }
         />
       </View>
+    </>
+  );
+
+  return (
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: 'transparent',
+      }}
+    >
+      <WalkthroughModal
+        visible={showWalkthrough}
+        onComplete={handleWalkthroughComplete}
+      />
+      <CustomAlert
+        visible={customAlert.visible}
+        type={customAlert.type}
+        title={customAlert.title}
+        message={customAlert.message}
+        onCancel={() => setCustomAlert({ ...customAlert, visible: false })}
+      />
+      {userProfile && (
+        <WeeklyUpdateModal
+          visible={showWeeklyModal}
+          currentProfile={userProfile}
+          onUpdate={handleWeeklyUpdate}
+          onDismiss={handleDismissWeeklyModal}
+        />
+      )}
+
+      <WorkoutTemplatesTabs homeContent={homeContent} />
     </View>
   );
 }

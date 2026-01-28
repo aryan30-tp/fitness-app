@@ -3,6 +3,7 @@ import { Picker } from '@react-native-picker/picker';
 import { useState, useEffect } from 'react';
 import { View, Text, TextInput, StyleSheet, Switch, ScrollView, TouchableOpacity, KeyboardAvoidingView, Platform, Keyboard, ActivityIndicator } from 'react-native';
 import Animated, { FadeIn, SlideInDown, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import * as Haptics from 'expo-haptics';
 
 import { BMIProgressChart } from '@/components/general/BMIProgressChart';
 import { CustomAlert } from '@/components/general/CustomAlert';
@@ -47,6 +48,8 @@ export default function SettingsScreen() {
   const [isSaving, setIsSaving] = useState(false);
   const [heightError, setHeightError] = useState('');
   const [weightError, setWeightError] = useState('');
+  const [expandedFaq, setExpandedFaq] = useState<number | null>(null);
+  const [hapticFeedbackEnabled, setHapticFeedbackEnabled] = useState(userProfile?.hapticFeedbackEnabled !== false);
 
 
   useEffect(() => {
@@ -54,6 +57,7 @@ export default function SettingsScreen() {
       setHeight(userProfile.height.toString());
       setWeight(userProfile.weight.toString());
       setGoal(userProfile.goal);
+      setHapticFeedbackEnabled(userProfile.hapticFeedbackEnabled !== false);
     }
   }, [userProfile]);
 
@@ -102,7 +106,13 @@ export default function SettingsScreen() {
     setIsSaving(true);
 
     try {
-      await saveUserProfile({ height: parsedHeight, weight: parsedWeight, goal });
+      await saveUserProfile({ 
+        ...userProfile,
+        height: parsedHeight, 
+        weight: parsedWeight, 
+        goal,
+        hapticFeedbackEnabled
+      });
       setAlertTitle('Saved');
       setAlertMessage('Profile updated successfully.');
       setAlertType('success');
@@ -119,8 +129,10 @@ export default function SettingsScreen() {
   };
 
   const handleResetApp = async () => {
+    // Resets entire app: clears all workouts, exercises, sets, weight history, custom exercises,
+    // muscle groups, personal records, WORKOUT TEMPLATES, recovery logs, user profile, and chat history
     setAlertTitle('Reset App');
-    setAlertMessage('This will clear all workout history and profile data. Continue?');
+    setAlertMessage('This will clear all workout history, templates, and profile data. Continue?');
     setAlertType('confirm');
     setConfirmAction(() => async () => {
       setAlertVisible(false);
@@ -240,6 +252,43 @@ export default function SettingsScreen() {
         </Picker>
       </Animated.View>
 
+      {/* Haptic Feedback */}
+      <Animated.View entering={SlideInDown.delay(150).duration(600)} style={styles.section}>
+        <View style={styles.inputGroup}>
+          <Text style={[styles.label, { color: theme.text }]}>Haptic Feedback</Text>
+          <View style={styles.switchContainer}>
+            <Switch
+              value={hapticFeedbackEnabled}
+              onValueChange={async (value) => {
+                setHapticFeedbackEnabled(value);
+                if (value) {
+                  try {
+                    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  } catch (e) {}
+                }
+                // Save immediately to database
+                try {
+                  await saveUserProfile({ 
+                    ...userProfile,
+                    height: userProfile?.height || 0,
+                    weight: userProfile?.weight || 0,
+                    goal: userProfile?.goal || 'cutting',
+                    hapticFeedbackEnabled: value
+                  });
+                } catch (error) {
+                  console.error('Failed to save haptic setting:', error);
+                }
+              }}
+              trackColor={{ false: '#767577', true: theme.tint }}
+              thumbColor={hapticFeedbackEnabled ? theme.tint : '#f4f3f4'}
+            />
+            <Text style={[styles.helpText, { color: theme.tabIconDefault }]}>
+              {hapticFeedbackEnabled ? 'Enabled' : 'Disabled'}
+            </Text>
+          </View>
+        </View>
+      </Animated.View>
+
       {/* User Profile */}
       <Animated.View entering={SlideInDown.delay(200).duration(600)} style={styles.section}>
         <Text style={[styles.sectionTitle, { color: theme.text }]}>Profile</Text>
@@ -354,6 +403,143 @@ export default function SettingsScreen() {
         <CustomButton title="Show Tutorial" onPress={() => setShowWalkthrough(true)} type="outline" />
       </Animated.View>
 
+      {/* FAQs */}
+      <Animated.View entering={SlideInDown.delay(350).duration(600)} style={styles.section}>
+        <Text style={[styles.sectionTitle, { color: theme.text }]}>FAQs</Text>
+        
+        <TouchableOpacity 
+          style={[styles.faqItem, { backgroundColor: theme.textInputBackground, borderColor: theme.tabIconDefault }]}
+          onPress={() => setExpandedFaq(expandedFaq === 0 ? null : 0)}
+          activeOpacity={0.7}
+        >
+          <View style={styles.faqHeader}>
+            <Text style={[styles.faqQuestion, { color: theme.text }]}>How do I log a workout?</Text>
+            <Ionicons 
+              name={expandedFaq === 0 ? "chevron-up" : "chevron-down"} 
+              size={20} 
+              color={theme.text} 
+            />
+          </View>
+          {expandedFaq === 0 && (
+            <Animated.View entering={FadeIn.duration(300)}>
+              <Text style={[styles.faqAnswer, { color: theme.tabIconDefault }]}>
+                Tap "Start new workout" on the Home tab, add exercises, and log your sets with weight and reps. Finish the workout when done.
+              </Text>
+            </Animated.View>
+          )}
+        </TouchableOpacity>
+
+        <TouchableOpacity 
+          style={[styles.faqItem, { backgroundColor: theme.textInputBackground, borderColor: theme.tabIconDefault }]}
+          onPress={() => setExpandedFaq(expandedFaq === 1 ? null : 1)}
+          activeOpacity={0.7}
+        >
+          <View style={styles.faqHeader}>
+            <Text style={[styles.faqQuestion, { color: theme.text }]}>What is a workout template?</Text>
+            <Ionicons 
+              name={expandedFaq === 1 ? "chevron-up" : "chevron-down"} 
+              size={20} 
+              color={theme.text} 
+            />
+          </View>
+          {expandedFaq === 1 && (
+            <Animated.View entering={FadeIn.duration(300)}>
+              <Text style={[styles.faqAnswer, { color: theme.tabIconDefault }]}>
+                Templates let you save workout routines. Tap "Save" on any completed workout card, or create custom templates from the Home tab.
+              </Text>
+            </Animated.View>
+          )}
+        </TouchableOpacity>
+
+        <TouchableOpacity 
+          style={[styles.faqItem, { backgroundColor: theme.textInputBackground, borderColor: theme.tabIconDefault }]}
+          onPress={() => setExpandedFaq(expandedFaq === 2 ? null : 2)}
+          activeOpacity={0.7}
+        >
+          <View style={styles.faqHeader}>
+            <Text style={[styles.faqQuestion, { color: theme.text }]}>How does the AI Trainer work?</Text>
+            <Ionicons 
+              name={expandedFaq === 2 ? "chevron-up" : "chevron-down"} 
+              size={20} 
+              color={theme.text} 
+            />
+          </View>
+          {expandedFaq === 2 && (
+            <Animated.View entering={FadeIn.duration(300)}>
+              <Text style={[styles.faqAnswer, { color: theme.tabIconDefault }]}>
+                The Trainer tab uses AI to create personalized workout plans, answer fitness questions, and provide nutrition advice based on your profile and progress.
+              </Text>
+            </Animated.View>
+          )}
+        </TouchableOpacity>
+
+        <TouchableOpacity 
+          style={[styles.faqItem, { backgroundColor: theme.textInputBackground, borderColor: theme.tabIconDefault }]}
+          onPress={() => setExpandedFaq(expandedFaq === 3 ? null : 3)}
+          activeOpacity={0.7}
+        >
+          <View style={styles.faqHeader}>
+            <Text style={[styles.faqQuestion, { color: theme.text }]}>What is Total Volume?</Text>
+            <Ionicons 
+              name={expandedFaq === 3 ? "chevron-up" : "chevron-down"} 
+              size={20} 
+              color={theme.text} 
+            />
+          </View>
+          {expandedFaq === 3 && (
+            <Animated.View entering={FadeIn.duration(300)}>
+              <Text style={[styles.faqAnswer, { color: theme.tabIconDefault }]}>
+                Total Volume = Sets × Reps × Weight. It measures total weight moved during workouts and helps track training intensity over time.
+              </Text>
+            </Animated.View>
+          )}
+        </TouchableOpacity>
+
+        <TouchableOpacity 
+          style={[styles.faqItem, { backgroundColor: theme.textInputBackground, borderColor: theme.tabIconDefault }]}
+          onPress={() => setExpandedFaq(expandedFaq === 4 ? null : 4)}
+          activeOpacity={0.7}
+        >
+          <View style={styles.faqHeader}>
+            <Text style={[styles.faqQuestion, { color: theme.text }]}>How often should I update my weight?</Text>
+            <Ionicons 
+              name={expandedFaq === 4 ? "chevron-up" : "chevron-down"} 
+              size={20} 
+              color={theme.text} 
+            />
+          </View>
+          {expandedFaq === 4 && (
+            <Animated.View entering={FadeIn.duration(300)}>
+              <Text style={[styles.faqAnswer, { color: theme.tabIconDefault }]}>
+                The app prompts you monthly to update weight and height for accurate BMI tracking and personalized recommendations.
+              </Text>
+            </Animated.View>
+          )}
+        </TouchableOpacity>
+
+        <TouchableOpacity 
+          style={[styles.faqItem, { backgroundColor: theme.textInputBackground, borderColor: theme.tabIconDefault }]}
+          onPress={() => setExpandedFaq(expandedFaq === 5 ? null : 5)}
+          activeOpacity={0.7}
+        >
+          <View style={styles.faqHeader}>
+            <Text style={[styles.faqQuestion, { color: theme.text }]}>How do I delete workouts or exercises?</Text>
+            <Ionicons 
+              name={expandedFaq === 5 ? "chevron-up" : "chevron-down"} 
+              size={20} 
+              color={theme.text} 
+            />
+          </View>
+          {expandedFaq === 5 && (
+            <Animated.View entering={FadeIn.duration(300)}>
+              <Text style={[styles.faqAnswer, { color: theme.tabIconDefault }]}>
+                Swipe left on any workout card, exercise, or set to reveal the delete button. This works throughout the app. Even the finish button in exercise page can be swiped left to reveal the delete button to delete all exercises
+              </Text>
+            </Animated.View>
+          )}
+        </TouchableOpacity>
+      </Animated.View>
+
       {/* Reset App */}
       <Animated.View entering={SlideInDown.delay(400).duration(600)} style={styles.section}>
         <CustomButton title="Reset App" onPress={handleResetApp} />
@@ -434,5 +620,35 @@ const styles = StyleSheet.create({
     width: '100%',
     borderWidth: 1,
     borderRadius: 8,
+  },
+  faqItem: {
+    padding: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 12,
+  },
+  faqHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  faqQuestion: {
+    fontSize: 16,
+    fontWeight: '600',
+    flex: 1,
+  },
+  faqAnswer: {
+    fontSize: 14,
+    lineHeight: 20,
+    marginTop: 12,
+  },
+  switchContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  helpText: {
+    fontSize: 14,
+    marginLeft: 10,
   }
 });

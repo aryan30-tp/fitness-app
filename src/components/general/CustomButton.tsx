@@ -11,6 +11,7 @@ import {
 
 import { Text, useThemeColor } from '@/components/general/Themed';
 import { usePreferredColorScheme } from '@/hooks/usePreferredColorScheme';
+import { useHapticPress } from '@/hooks/useHapticPress';
 
 type CustomButton = {
   rightIcon?: ReactNode;
@@ -23,12 +24,13 @@ type CustomButton = {
 
 const CustomButton = forwardRef<View, CustomButton>(
   (
-    { rightIcon, title, style, type = 'primary', color, disabled, ...pressableProps },
+    { rightIcon, title, style, type = 'primary', color, disabled, onPress, ...pressableProps },
     ref
   ) => {
     const themeColor = useThemeColor({}, 'tint');
     const tint = color || themeColor;
     const colorScheme = usePreferredColorScheme();
+    const hapticPress = useHapticPress(() => onPress && (onPress as any)());
 
     const getGradientColors = (): [ColorValue, ColorValue] => {
       if (colorScheme === 'dark') {
@@ -41,6 +43,7 @@ const CustomButton = forwardRef<View, CustomButton>(
       <Pressable
         ref={ref}
         {...pressableProps}
+        onPress={disabled ? undefined : hapticPress}
         disabled={disabled}
         style={[
           styles.button,

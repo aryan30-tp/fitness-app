@@ -38,12 +38,33 @@ export async function saveCustomExercise(meta: ExerciseMeta) {
 
 const BODYWEIGHT_HINTS = ['bodyweight', 'bw', 'no weight', 'unweighted', 'none', 'n/a'];
 const TIME_HINTS = ['sec', 'second', 'seconds', 'min', 'minute', 'minutes', 'time', 'hold'];
+const BODYWEIGHT_EXERCISE_NAMES = [
+  'push-up', 'pushup', 'push up', 'pull-up', 'pullup', 'pull up', 'chin-up', 'chinup', 'chin up',
+  'dip', 'plank', 'crunch', 'sit-up', 'situp', 'sit up', 'leg raise', 'leg-raise',
+  'bodyweight', 'assisted', 'inverted', 'pike', 'superman', 'bridge',
+  'lunge', 'squat', 'step-up', 'step up', 'box jump', 'burpee', 'mountain climber', 'climber',
+  'handstand', 'wall sit', 'glute', 'calf raise', 'calf', 'air', 'jumping',
+  'tuck', 'hollow', 'v-up', 'flutter', 'bicycle', 'russian twist', 'bear crawl',
+  'crab walk', 'inchworm', 'high knee', 'butt kick', 'jumping jack', 'jump rope'
+];
 
 export function inferMetaFromSuggestion(ex: WorkoutSuggestion['exercises'][number]): ExerciseMeta {
   const repsStr = ex.reps?.toLowerCase?.() || '';
   const weightStr = ex.weight?.toLowerCase?.() || '';
-  const usesTime = TIME_HINTS.some((hint) => repsStr.includes(hint) || weightStr.includes(hint));
-  const requiresWeight = usesTime ? false : !BODYWEIGHT_HINTS.some((hint) => weightStr.includes(hint));
+  const nameStr = ex.name?.toLowerCase?.() || '';
+  
+  // Check if it uses time-based metrics
+  const usesTime = TIME_HINTS.some((hint) => repsStr.includes(hint) || weightStr.includes(hint) || nameStr.includes(hint));
+  
+  // Check if it's a bodyweight exercise (either from hints or from name)
+  const isBodyweightByHints = BODYWEIGHT_HINTS.some((hint) => weightStr.includes(hint));
+  const isBodyweightByName = BODYWEIGHT_EXERCISE_NAMES.some((hint) => nameStr.includes(hint));
+  
+  // If time-based, don't require weight; if bodyweight, don't require weight
+  const requiresWeight = usesTime ? false : !(isBodyweightByHints || isBodyweightByName);
+  
+  console.log('[inferMeta]', ex.name, '| weight:', ex.weight, '| reps:', ex.reps, '| detected:', { usesTime, isBodyweightByHints, isBodyweightByName, requiresWeight });
+  
   return {
     name: ex.name,
     usesTime,

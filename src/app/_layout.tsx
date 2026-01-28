@@ -139,7 +139,7 @@ export default function RootLayout() {
         <Animated.View style={[StyleSheet.absoluteFill, newThemeOpacity]}>
           <LinearGradient colors={[theme.gradientStart, theme.gradientEnd]} style={StyleSheet.absoluteFill} />
         </Animated.View>
-        <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+        <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
           <Animated.View style={[styles.content, newThemeOpacity]}>
             <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
               <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />

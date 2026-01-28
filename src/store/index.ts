@@ -11,9 +11,11 @@ import {
   deleteChatSession as deleteChatSessionDB, // New Import, renamed to avoid conflict
   deleteAllChatHistory as deleteAllChatHistoryDB, // New Import, renamed to avoid conflict
 } from '@/db/chat'; // New Import
+import { saveCustomExercise as saveCustomExerciseDB } from '@/db/customExercises';
 import { getUserProfile, saveUserProfile as saveUserProfileDB, deleteUserProfile as deleteUserProfileDB } from '@/db/profile';
 import { deleteSet } from '@/db/sets';
 import { saveWeightHistoryEntry } from '@/db/weightHistory';
+import { getAllWorkoutTemplates, saveWorkoutTemplate as saveWorkoutTemplateDB, deleteWorkoutTemplate as deleteWorkoutTemplateDB, WorkoutTemplate } from '@/db/workoutTemplates';
 import { createExercise } from '@/services/exerciseService';
 import { createSet, updateSet } from '@/services/setService';
 import {
@@ -36,21 +38,24 @@ import {
   Message, // New Import
   BotResponseContent, // New Import
 } from '@/types/models';
-import { getExerciseMetadata, inferMetaFromSuggestion, saveCustomExercise } from '@/utils/exerciseMetadata';
+import { getExerciseMetadata, inferMetaFromSuggestion } from '@/utils/exerciseMetadata';
 
 
 type State = {
   currentWorkout: WorkoutWithExercises | null;
   workouts: WorkoutWithExercises[];
+  templates: WorkoutTemplate[];
   validationError: string[] | null;
   showValidationAlert: boolean;
 };
 
 type Actions = {
   loadWorkouts: () => Promise<void>;
+  loadTemplates: () => Promise<void>;
 
   startWorkout: () => Promise<void>;
   startWorkoutWithExercises: (workoutSuggestion: WorkoutSuggestion) => Promise<void>; // New action
+  startWorkoutFromTemplate: (exercises: ExerciseWithSets[]) => Promise<void>; // New action for templates
   finishWorkout: () => Promise<void>;
 
   addExercise: (name: string) => Promise<void>;
@@ -63,6 +68,9 @@ type Actions = {
 
   deleteSet: (setId: string) => Promise<void>;
   deleteWorkout: (workoutId: string) => Promise<void>;
+  saveWorkoutTemplate: (name: string, exercises: ExerciseWithSets[]) => Promise<void>;
+  deleteTemplate: (id: string) => Promise<void>;
+  deleteAllTemplates: () => Promise<void>;
 
   dismissValidationError: () => void;
 };
@@ -72,6 +80,7 @@ export const useWorkouts = create<State & Actions>()(
     // State
     currentWorkout: null,
     workouts: [],
+    templates: [],
     validationError: null,
     showValidationAlert: false,
 
@@ -143,7 +152,17 @@ export const useWorkouts = create<State & Actions>()(
 
       // Batch save all custom exercises in parallel
       if (customExercisesToSave.length > 0) {
-        const results = await Promise.allSettled(customExercisesToSave.map(({ meta }) => saveCustomExercise(meta)));
+        const results = await Promise.allSettled(
+          customExercisesToSave.map(({ meta, name }) => 
+            saveCustomExerciseDB(
+              Date.now().toString() + Math.random().toString(), // Generate unique ID
+              meta.name,
+              'Custom', // Default muscle group for chatbot exercises
+              meta.requiresWeight,
+              meta.usesTime
+            )
+          )
+        );
         results.forEach((result, index) => {
           if (result.status === 'rejected') {
             console.error(`Failed to save custom exercise ${customExercisesToSave[index].name}:`, result.reason);
@@ -158,6 +177,53 @@ export const useWorkouts = create<State & Actions>()(
         };
       });
     }, // End of new action
+
+    startWorkoutFromTemplate: async (templateExercises: ExerciseWithSets[]) => {
+      const workout = await newWorkout();
+      let exercisesWithSets: ExerciseWithSets[] = [];
+
+      for (const templateExercise of templateExercises) {
+        try {
+          const newExercise = await createExercise(
+            templateExercise.name,
+            workout.id,
+            // Check if it's a bodyweight/time-based exercise by looking at existing sets
+            templateExercise.sets.length > 0 
+              ? !isNaN(templateExercise.sets[0].weight || NaN) && !isNaN(templateExercise.sets[0].weight!)
+              : true
+          );
+
+          let sets: ExerciseSet[] = [];
+          for (const templateSet of templateExercise.sets) {
+            const newSet = await createSet(
+              newExercise.id,
+              isNaN(templateSet.weight || NaN) ? undefined : templateSet.weight,
+              templateSet.reps,
+              !isNaN(templateSet.weight || NaN) && !isNaN(templateSet.weight!)
+            );
+            sets.push(newSet);
+          }
+
+          // If no sets from template, add one empty set
+          if (sets.length === 0) {
+            sets.push(
+              await createSet(newExercise.id, undefined, undefined, true)
+            );
+          }
+
+          exercisesWithSets.push({ ...newExercise, sets });
+        } catch (error) {
+          console.error(`Failed to create exercise ${templateExercise.name}:`, error);
+        }
+      }
+
+      set((state) => {
+        state.currentWorkout = {
+          ...workout,
+          exercises: exercisesWithSets,
+        };
+      });
+    },
 
     finishWorkout: async () => {
       const { currentWorkout } = get();
@@ -366,6 +432,40 @@ export const useWorkouts = create<State & Actions>()(
 
       set((state) => {
         state.workouts = state.workouts.filter((w) => w.id !== workoutId);
+      });
+    },
+
+    loadTemplates: async () => {
+      const templates = await getAllWorkoutTemplates();
+      set((state) => {
+        state.templates = templates;
+      });
+    },
+
+    saveWorkoutTemplate: async (name: string, exercises: ExerciseWithSets[]) => {
+      await saveWorkoutTemplateDB(name, exercises);
+      // Reload templates after saving
+      const templates = await getAllWorkoutTemplates();
+      set((state) => {
+        state.templates = templates;
+      });
+    },
+
+    deleteTemplate: async (id: string) => {
+      await deleteWorkoutTemplateDB(id);
+      set((state) => {
+        state.templates = state.templates.filter((t) => t.id !== id);
+      });
+    },
+
+    deleteAllTemplates: async () => {
+      // Delete each template from database
+      const currentTemplates = get().templates;
+      for (const template of currentTemplates) {
+        await deleteWorkoutTemplateDB(template.id);
+      }
+      set((state) => {
+        state.templates = [];
       });
     },
 

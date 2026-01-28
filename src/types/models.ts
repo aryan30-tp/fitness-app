@@ -34,6 +34,7 @@ export type UserProfile = {
   goal: 'cutting' | 'bulking';
   lastWeightHeightUpdate?: number; // Timestamp of last weight/height update
   hasSeenWalkthrough?: boolean; // Whether user has completed the tutorial
+  hapticFeedbackEnabled?: boolean; // Whether haptic feedback is enabled (default: true)
 };
 
 export type WorkoutSuggestion = {

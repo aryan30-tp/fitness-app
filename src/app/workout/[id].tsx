@@ -15,7 +15,11 @@ export default function WorkoutScreen() {
   );
 
   if (!workout) {
-    return <Text>Workout not found</Text>;
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+        <Text>Workout not found</Text>
+      </View>
+    );
   }
 
   return (

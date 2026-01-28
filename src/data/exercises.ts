@@ -10,7 +10,7 @@ export default [
     id: 'squat',
     name: 'Squat',
     muscle: 'Legs',
-    requiresWeight: true,
+    requiresWeight: false,
     usesTime: false,
   },
   {
@@ -101,7 +101,7 @@ export default [
     id: 'calf-raise',
     name: 'Calf Raise',
     muscle: 'Calves',
-    requiresWeight: true,
+    requiresWeight: false,
     usesTime: false,
   },
   {
@@ -143,7 +143,7 @@ export default [
     id: 'lunges',
     name: 'Lunges',
     muscle: 'Legs',
-    requiresWeight: true,
+    requiresWeight: false,
     usesTime: false,
   },
   {

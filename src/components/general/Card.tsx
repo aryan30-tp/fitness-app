@@ -23,7 +23,9 @@ export default function Card({ title, children, href, style }: CardProps) {
   if (href) {
     return (
       <Link href={href} asChild>
-        <Pressable>{cardContent}</Pressable>
+        <Pressable>
+          <View>{cardContent}</View>
+        </Pressable>
       </Link>
     );
   }
