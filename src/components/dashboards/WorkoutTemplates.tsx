@@ -8,13 +8,12 @@ import { CustomAlert } from '@/components/general/CustomAlert';
 import {
   getAllWorkoutTemplates,
   deleteWorkoutTemplate,
-  parseTemplateExercises,
   WorkoutTemplate,
-  TemplateExercise,
 } from '@/db/workoutTemplates';
+import { ExerciseWithSets } from '@/types/models';
 
 interface TemplateWithParsed extends WorkoutTemplate {
-  exercises: TemplateExercise[];
+  exercises: ExerciseWithSets[];
 }
 
 export function WorkoutTemplates() {
@@ -35,7 +34,7 @@ export function WorkoutTemplates() {
       const allTemplates = await getAllWorkoutTemplates();
       const withParsed: TemplateWithParsed[] = allTemplates.map((template) => ({
         ...template,
-        exercises: parseTemplateExercises(template.exercises_json),
+        exercises: template.exercisesJson,
       }));
       setTemplates(withParsed);
     } catch (error) {
@@ -120,7 +119,7 @@ export function WorkoutTemplates() {
                 {template.exercises.slice(0, 3).map((exercise, index) => (
                   <View key={index} style={styles.exerciseItem}>
                     <Text style={styles.exerciseName}>
-                      • {exercise.name} ({exercise.targetSets} sets)
+                      • {exercise.name} ({exercise.sets.length} sets)
                     </Text>
                   </View>
                 ))}
@@ -133,7 +132,7 @@ export function WorkoutTemplates() {
 
               <View style={styles.templateFooter}>
                 <Text style={styles.createdDate}>
-                  Created {new Date(template.created_at).toLocaleDateString()}
+                  Created {new Date(template.createdAt).toLocaleDateString()}
                 </Text>
               </View>
 

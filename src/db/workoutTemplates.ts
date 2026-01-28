@@ -97,10 +97,4 @@ export const deleteWorkoutTemplate = async (id: string): Promise<void> => {
   }
 };
 
-export const parseTemplateExercises = (jsonString: string): TemplateExercise[] => {
-  try {
-    return JSON.parse(jsonString);
-  } catch {
-    return [];
-  }
-};
+
