@@ -1,6 +1,6 @@
 # FitYou
 
-FitYou is a mobile personal fitness companion built with React Native and Expo. It combines structured workout logging, progress analytics, recovery tracking, and an AI trainer that can generate suggestions and plans.
+FitYou is a mobile personal fitness companion built with React Native and Expo. It combines structured workout logging, progress analytics, recovery tracking, and an AI trainer that can generate suggestions and plans. Please note its deployment link has expired (EAS)
 
 ## Highlights
 
